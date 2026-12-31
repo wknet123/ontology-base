@@ -70,3 +70,14 @@ def certify_alignment(alignment_id: str, body: CertifyBody, db: Session = Depend
     al.cert_state = body.state
     db.commit()
     return {'id': al.id, 'cert_state': al.cert_state}
+
+
+@router.post('/{alignment_id}/revoke')
+def revoke_alignment(alignment_id: str, db: Session = Depends(get_db)):
+    al = db.get(Alignment, alignment_id)
+    if not al:
+        raise HTTPException(404, 'alignment not found')
+    prev = al.cert_state
+    al.cert_state = 'draft'
+    db.commit()
+    return {'id': al.id, 'previous': prev, 'cert_state': 'draft'}

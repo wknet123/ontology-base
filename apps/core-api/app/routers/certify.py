@@ -30,6 +30,27 @@ def certify(body: CertifyBody, db: Session = Depends(get_db)):
     return {'subject_id': body.subject_id, 'state': body.state}
 
 
+class RevokeBody(BaseModel):
+    subject_type: str
+    subject_id: str
+    actor: str = ''
+    note: str = ''
+
+
+@router.post('/revoke')
+def revoke(body: RevokeBody, db: Session = Depends(get_db)):
+    if body.subject_type != 'concept':
+        raise HTTPException(400, 'M1.7 supports concept certification only')
+    o = db.get(Concept, body.subject_id)
+    if not o:
+        raise HTTPException(404, 'concept not found')
+    prev = o.cert_state
+    o.cert_state = 'draft'
+    db.add(Certification(subject_type='concept', subject_id=body.subject_id, state='draft', actor=body.actor, note=f'revoke from {prev}: {body.note}'))
+    db.commit()
+    return {'subject_id': body.subject_id, 'previous': prev, 'state': 'draft'}
+
+
 @router.get('/review-queue')
 def review_queue(threshold: float = 0.8, db: Session = Depends(get_db)):
     concepts = db.scalars(select(Concept).where(Concept.cert_state == 'draft').limit(100)).all()

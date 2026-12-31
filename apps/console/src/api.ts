@@ -23,4 +23,6 @@ export const api = {
   alignments: () => req('/api/v1/alignments'),
   certify: (b: any) => req('/api/v1/certify', { method: 'POST', body: JSON.stringify(b) }),
   certifyAlignment: (id: string, state: string) => req(`/api/v1/alignments/${id}/certify`, { method: 'POST', body: JSON.stringify({ state }) }),
+  revoke: (b: any) => req('/api/v1/revoke', { method: 'POST', body: JSON.stringify(b) }),
+  revokeAlignment: (id: string) => req(`/api/v1/alignments/${id}/revoke`, { method: 'POST', body: JSON.stringify({}) }),
 }

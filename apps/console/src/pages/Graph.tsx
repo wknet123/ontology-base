@@ -28,6 +28,7 @@ export default function Graph() {
   }, [domainId, align])
   useEffect(() => () => { if (graphRef.current) graphRef.current.destroy() }, [])
   const certify = async () => { if (detail) { await api.certify({ subject_type: 'concept', subject_id: detail.concept.id, state: 'certified', actor: 'console' }); api.concept(detail.concept.id).then(setDetail) } }
+  const revoke = async () => { if (detail) { await api.revoke({ subject_type: 'concept', subject_id: detail.concept.id, actor: 'console', note: 'graph revoke' }); api.concept(detail.concept.id).then(setDetail) } }
   return (<div className='space-y-4'>
     <h1 className='text-xl font-semibold'>本体图谱</h1>
     <div className='flex flex-wrap gap-3 items-center text-sm'>
@@ -45,7 +46,7 @@ export default function Graph() {
           <div className='text-xs text-slate-500'>领域 {detail.domain_name} · {detail.concept.cert_state}</div>
           <div><div className='font-medium'>属性 {detail.attributes.length}</div>{detail.attributes.slice(0, 6).map((a: any) => <div key={a.id} className='text-slate-300'>· {a.name}</div>)}</div>
           <div><div className='font-medium'>关系 {detail.relationships.length}</div>{detail.relationships.slice(0, 6).map((r: any) => <div key={r.id} className='text-slate-300'>· {r.kind}</div>)}</div>
-          {detail.concept.cert_state !== 'certified' && <button className='bg-indigo-600 rounded px-3 py-1 text-sm' onClick={certify}>认证此概念</button>}
+          {detail.concept.cert_state !== 'certified' ? <button className='bg-indigo-600 rounded px-3 py-1 text-sm' onClick={certify}>认证此概念</button> : <button className='bg-slate-700 rounded px-3 py-1 text-sm' onClick={revoke}>撤销认证</button>}
         </div>)}
       </div>
     </div>
