@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ontology_metamodel import Source, Domain
@@ -33,3 +34,38 @@ def create_source(body: SourceCreate, db: Session = Depends(get_db)):
     s = Source(**body.model_dump())
     db.add(s); db.commit(); db.refresh(s)
     return s
+
+
+class SourceUpdate(BaseModel):
+    name: str | None = None
+    domain_id: str | None = None
+    config: dict | None = None
+    status: str | None = None
+
+
+@router.patch('/{source_id}', response_model=SourceRead)
+def update_source(source_id: str, body: SourceUpdate, db: Session = Depends(get_db)):
+    s = db.get(Source, source_id)
+    if not s:
+        raise HTTPException(404, 'source not found')
+    if body.domain_id is not None:
+        if body.domain_id and not db.get(Domain, body.domain_id):
+            raise HTTPException(404, 'domain not found')
+        s.domain_id = body.domain_id or None
+    if body.name is not None:
+        s.name = body.name
+    if body.status is not None:
+        s.status = body.status
+    if body.config is not None:
+        merged = dict(s.config or {}); merged.update(body.config); s.config = merged
+    db.commit(); db.refresh(s)
+    return s
+
+
+@router.delete('/{source_id}')
+def delete_source(source_id: str, db: Session = Depends(get_db)):
+    s = db.get(Source, source_id)
+    if not s:
+        raise HTTPException(404, 'source not found')
+    db.delete(s); db.commit()
+    return {'deleted': source_id}

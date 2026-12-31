@@ -17,6 +17,8 @@ export const api = {
   sources: () => req('/api/v1/sources'),
   sourceKinds: () => req('/api/v1/sources/kinds'),
   createSource: (b: any) => req('/api/v1/sources', { method: 'POST', body: JSON.stringify(b) }),
+  updateSource: (id: string, b: any) => req(`/api/v1/sources/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  deleteSource: (id: string) => req(`/api/v1/sources/${id}`, { method: 'DELETE' }),
   search: (b: any) => req('/api/v1/search', { method: 'POST', body: JSON.stringify(b) }),
   graph: (domainId?: string, align = true) => req('/api/v1/graph?include_alignments=' + align + (domainId ? '&domain_id=' + domainId : '')),
   reviewQueue: () => req('/api/v1/review-queue'),
