@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontology-light-ontology"
+version = "0.1.0"
+description = "Lightweight ontology schema, document parsing, chunking, normalization"
+requires-python = ">=3.12"
+dependencies = ["pyyaml>=6", "jsonschema>=4", "pydantic>=2", "pypdf>=4", "python-docx>=1"]
+
+[tool.setuptools.packages.find]
+include = ["light_ontology*"]

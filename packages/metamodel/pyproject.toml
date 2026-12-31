@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontology-metamodel"
+version = "0.1.0"
+description = "Unified ontology metamodel for Ontology Base"
+requires-python = ">=3.12"
+dependencies = ["sqlalchemy>=2.0", "psycopg[binary]>=3.2", "pgvector>=0.3"]
+
+[tool.setuptools.packages.find]
+include = ["ontology_metamodel*"]

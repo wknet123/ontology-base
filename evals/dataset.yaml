@@ -1,0 +1,13 @@
+retrieval:
+  - { query: 客户, mode: domain, domain: erp, gold: [Customer] }
+  - { query: 订单明细, mode: cross_domain, gold: [OrderItem, OrderLine] }
+  - { query: 发票, mode: cross_domain, gold: [Invoice] }
+  - { query: 合同金额, mode: domain, domain: finance, gold: [Contract] }
+  - { query: 产品目录, mode: domain, domain: erp, gold: [Product] }
+  - { query: 免报销, mode: domain, domain: xinlv, gold: [Benefit] }
+  - { query: 往来单位, mode: cross_domain, gold: [Client, Customer] }
+answer:
+  - { question: 已完成订单总额怎么计算？, domain: erp, gold: 对 orders 表 status=completed 的 total_amount 求和 SUM(total_amount) }
+  - { question: 合同金额字段是什么数据类型？, domain: finance, gold: decimal 数值类型 }
+  - { question: 客户主数据对应的数据库表名是什么？, domain: wwi, gold: customers 表 sales.customers }
+  - { question: 火车票怎么取票？, domain: xinlv, gold: 12306 代取 免取票 刷身份证 }

@@ -1,0 +1,23 @@
+domain: finance
+version: 1
+entity_types:
+  - name: Contract
+    display_name: 合同
+    description: 与客户或供应商签署的商务合同
+    synonyms: [协议, 契约]
+    attributes:
+      - { name: contract_no, type: string, required: true, description: 合同编号 }
+      - { name: amount, type: decimal, description: 合同金额（元） }
+      - { name: sign_date, type: date, description: 签署日期 }
+      - { name: status, type: enum, values: [active, terminated, draft], description: 合同状态 }
+    extraction_hint: 关注标题、甲乙方条款、金额与签署日期段落
+  - name: Party
+    display_name: 签约主体
+    description: 合同签署方
+    synonyms: [甲方, 乙方]
+    attributes:
+      - { name: name, type: string, required: true, description: 主体名称 }
+      - { name: role, type: enum, values: [甲方, 乙方, 丙方], description: 签约角色 }
+relation_types:
+  - { name: signed_by, from: Contract, to: Party, description: 合同由主体签署 }
+  - { name: supersedes, from: Contract, to: Contract, description: 替代旧合同 }

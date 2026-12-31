@@ -1,0 +1,143 @@
+name: ontology-base
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg17}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ontology}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontology-dev-pw}
+      POSTGRES_DB: ${POSTGRES_DB:-ontology}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ontology} -d ${POSTGRES_DB:-ontology}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [backend, frontend]
+    restart: unless-stopped
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:7-alpine}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend, frontend]
+    restart: unless-stopped
+
+  core-api:
+    build:
+      context: .
+      dockerfile: apps/core-api/Dockerfile
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ontology}:${POSTGRES_PASSWORD:-ontology-dev-pw}@postgres:5432/${POSTGRES_DB:-ontology}
+      REDIS_URL: redis://redis:6379/0
+      API_TOKEN: ${API_TOKEN:-ontology-dev-token}
+      AUTH_SECRET: ${AUTH_SECRET:-change-me-auth-secret}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8090/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen4-35b-a3b}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      EMBED_BASE_URL: ${EMBED_BASE_URL:-http://host.docker.internal:8001/v1}
+      EMBED_MODEL: ${EMBED_MODEL:-nvidia/Nemotron-3.5-Embed-1B-BF16}
+      EMBED_DIM: ${EMBED_DIM:-2048}
+      RERANK_BASE_URL: ${RERANK_BASE_URL:-http://host.docker.internal:8002/v1}
+      RERANK_MODEL: ${RERANK_MODEL:-nvidia/Nemotron-3.5-Rerank-8B-BF16}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${CORE_API_PORT:-3101}:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:3001/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [backend, frontend]
+    restart: unless-stopped
+
+  ingestion:
+    build:
+      context: .
+      dockerfile: apps/ingestion/Dockerfile
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ontology}:${POSTGRES_PASSWORD:-ontology-dev-pw}@postgres:5432/${POSTGRES_DB:-ontology}
+      CORE_API_URL: http://core-api:3001
+      API_TOKEN: ${API_TOKEN:-ontology-dev-token}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8090/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen4-35b-a3b}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      EMBED_BASE_URL: ${EMBED_BASE_URL:-http://host.docker.internal:8001/v1}
+      EMBED_MODEL: ${EMBED_MODEL:-nvidia/Nemotron-3.5-Embed-1B-BF16}
+      EMBED_DIM: ${EMBED_DIM:-2048}
+      RERANK_BASE_URL: ${RERANK_BASE_URL:-http://host.docker.internal:8002/v1}
+      RERANK_MODEL: ${RERANK_MODEL:-nvidia/Nemotron-3.5-Rerank-8B-BF16}
+      FEISHU_APP_ID: ${FEISHU_APP_ID:-}
+      FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${INGESTION_PORT:-3102}:3002"
+    depends_on:
+      core-api:
+        condition: service_healthy
+    networks: [backend, frontend]
+    restart: unless-stopped
+
+  mcp-server:
+    build:
+      context: apps/mcp-server
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    environment:
+      CORE_API_URL: http://core-api:3001
+      API_TOKEN: ${API_TOKEN:-ontology-dev-token}
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "3003"
+    ports:
+      - "${MCP_PORT:-3103}:3003"
+    depends_on:
+      core-api:
+        condition: service_healthy
+    networks: [backend, frontend]
+    restart: unless-stopped
+
+  console:
+    build:
+      context: apps/console
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:20-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    ports:
+      - "${CONSOLE_PORT:-3100}:80"
+    depends_on: [core-api]
+    networks: [frontend]
+    restart: unless-stopped
+
+networks:
+  backend:
+    internal: true
+  frontend: {}
+
+volumes:
+  pgdata:

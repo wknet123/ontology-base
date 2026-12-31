@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontology-model-gateway"
+version = "0.1.0"
+description = "OpenAI-compatible model gateway (reasoning/embed/rerank) for Ontology Base"
+requires-python = ">=3.12"
+dependencies = ["httpx>=0.27", "pydantic>=2.8", "pydantic-settings>=2.4"]
+
+[tool.setuptools.packages.find]
+include = ["model_gateway*"]

@@ -1,0 +1,38 @@
+domain: xinlv
+version: 1
+entity_types:
+  - name: Term
+    display_name: 术语
+    description: 培训手册中定义的业务术语
+    synonyms: [术语, 名词]
+    attributes:
+      - { name: name, type: string, required: true, description: 术语名称 }
+      - { name: meaning, type: string, description: 术语含义 }
+    extraction_hint: 关注「术语/含义」表格行
+  - name: FeatureModule
+    display_name: 功能模块
+    description: 芯旅平台的功能模块
+    synonyms: [模块, 功能]
+    attributes:
+      - { name: name, type: string, required: true, description: 模块名称 }
+      - { name: status, type: string, description: 上线状态 }
+      - { name: key_points, type: string, description: 核心要点 }
+    extraction_hint: 关注「七大功能模块」表格（模块/上线状态/核心要点）
+  - name: Benefit
+    display_name: 员工好处
+    description: 芯旅对员工的核心好处
+    synonyms: [好处, 优势]
+    attributes:
+      - { name: name, type: string, required: true, description: 好处名称 }
+      - { name: description, type: string, description: 说明 }
+    extraction_hint: 关注「6大核心好处」表格（好处/说明）
+  - name: Contact
+    display_name: 联系方式
+    description: 客服热线或服务台联系人
+    synonyms: [客服, 联系人, 热线]
+    attributes:
+      - { name: name, type: string, required: true, description: 名称 }
+      - { name: phone, type: string, description: 电话号码 }
+      - { name: role, type: string, description: 角色 }
+    extraction_hint: 关注客服热线与内部服务台联系人
+relation_types: []
