@@ -1,12 +1,14 @@
 """Hybrid retrieval: keyword + vector recall -> RRF fusion -> Nemotron rerank.
 Covers concept / instance / chunk layers; domain / source / cross_domain scopes."""
+import html
 import json
 import math
+import re
 from fastapi import APIRouter, Depends
 from sqlalchemy import select, or_, cast, String, text
 from sqlalchemy.orm import Session
 from ontology_metamodel import (Concept, Domain, Mapping, Instance, Chunk, Evidence,
-                                Alignment, Document, Source)
+                                Alignment, Document, Source, Attribute, Metric)
 from model_gateway import ModelGateway
 from ..db import get_db
 from ..auth import require_token
@@ -69,6 +71,21 @@ def _kw_instances(db, q, domains, sources, k):
 
 def _sig(x: float) -> float:
     return 1.0 / (1.0 + math.exp(-max(min(x, 30), -30)))
+
+
+def _highlight(text: str, q: str) -> str:
+    if not text:
+        return ''
+    text = html.escape(text)
+    terms = [q] + [t for t in re.split(r'[\s,，、]+', q) if len(t) >= 2]
+    seen = set(); uniq = []
+    for t in terms:
+        if t and t.lower() not in seen:
+            seen.add(t.lower()); uniq.append(t)
+    pattern = '|'.join(re.escape(t) for t in sorted(uniq, key=len, reverse=True))
+    if not pattern:
+        return text
+    return re.sub(f'({pattern})', r'<em>\1</em>', text, flags=re.IGNORECASE)
 
 
 @router.post('', response_model=SearchResponse)
@@ -156,17 +173,67 @@ def search(body: SearchRequest, db: Session = Depends(get_db)):
     items = items[:body.top_k]
 
     doms = {d.id: d.name for d in db.scalars(select(Domain)).all()}
+
+    def src_of(source_id):
+        s = db.get(Source, source_id) if source_id else None
+        return (s.name, s.kind) if s else (None, None)
+
     hits: list[SearchHit] = []
     for c in items:
         t, oid, sc = c['type'], c['id'], round(float(c['score']), 4)
         if t == 'concept':
             o = db.get(Concept, oid)
-            hits.append(SearchHit(id=oid, type='concept', name=o.name, display_name=o.display_name, description=o.description, domain_id=o.domain_id, domain_name=doms.get(o.domain_id), cert_state=o.cert_state, score=sc))
+            attrs = db.scalars(select(Attribute).where(Attribute.concept_id == oid).limit(12)).all()
+            metrics = db.scalars(select(Metric).where(Metric.concept_id == oid)).all()
+            mp = db.scalar(select(Mapping).where(Mapping.subject_type == 'concept', Mapping.subject_id == oid))
+            sname, skind = src_of(mp.source_id if mp else None)
+            title = o.display_name or o.name
+            content = o.description + ('；同义词：' + '、'.join(o.synonyms) if o.synonyms else '')
+            location = ('表 ' + mp.locator.get('table', '')) if mp else '本体概念'
+            hits.append(SearchHit(id=oid, type='concept', name=o.name, display_name=o.display_name,
+                                  description=o.description, domain_id=o.domain_id, domain_name=doms.get(o.domain_id),
+                                  cert_state=o.cert_state, score=sc, title=title, content=content,
+                                  highlighted=_highlight(content, q), source_name=sname, source_kind=skind,
+                                  location=location, citation=f'{title} · {doms.get(o.domain_id)}域',
+                                  attributes=[{'name': a.name, 'value': a.dtype, 'description': a.description} for a in attrs],
+                                  extra={'metrics': [{'name': m.name, 'sql': m.sql_text} for m in metrics]}))
         elif t == 'instance':
             o = db.get(Instance, oid); co = db.get(Concept, o.concept_id)
-            evs = db.scalars(select(Evidence).where(Evidence.instance_id == oid).limit(5)).all()
-            hits.append(SearchHit(id=oid, type='instance', name=o.natural_key, description=json.dumps(o.attrs, ensure_ascii=False)[:200], domain_id=co.domain_id if co else None, domain_name=doms.get(co.domain_id) if co else None, cert_state=co.cert_state if co else 'draft', score=sc, extra={'concept_id': o.concept_id, 'confidence': o.confidence, 'evidence': [{'attr': e.attr_name, 'chunk_id': e.chunk_id, 'span': [e.span_start, e.span_end], 'score': e.score} for e in evs]}))
+            evs = db.scalars(select(Evidence).where(Evidence.instance_id == oid).limit(6)).all()
+            evidence = []; sname = None; skind = None; doc_title = ''
+            for e in evs:
+                ch = db.get(Chunk, e.chunk_id) if e.chunk_id else None
+                txt = ch.text[e.span_start:e.span_end] if ch and e.span_end > e.span_start else ''
+                evidence.append({'attr': e.attr_name, 'text': txt, 'score': e.score})
+                if ch and not sname:
+                    doc = db.get(Document, ch.document_id)
+                    if doc:
+                        sname, skind = src_of(doc.source_id); doc_title = doc.title
+            title = o.natural_key
+            content = '；'.join(f'{k}: {v}' for k, v in (o.attrs or {}).items())
+            hits.append(SearchHit(id=oid, type='instance', name=o.natural_key, display_name=o.natural_key,
+                                  description=content[:200], domain_id=co.domain_id if co else None,
+                                  domain_name=doms.get(co.domain_id) if co else None, cert_state=co.cert_state if co else 'draft',
+                                  score=sc, title=title, content=content, highlighted=_highlight(content, q),
+                                  source_name=sname, source_kind=skind, location=(co.name if co else '') + ' 实例',
+                                  citation=(f'{title} · {doc_title}' if doc_title else title),
+                                  attributes=[{'name': k, 'value': v} for k, v in (o.attrs or {}).items()],
+                                  evidence=evidence, extra={'concept_id': o.concept_id, 'confidence': o.confidence}))
         else:
-            o = db.get(Chunk, oid); doc = db.get(Document, o.document_id); src = db.get(Source, doc.source_id) if doc else None
-            hits.append(SearchHit(id=oid, type='chunk', name=o.heading_path or f'chunk{o.seq}', description=o.text[:200], domain_id=src.domain_id if src else None, domain_name=doms.get(src.domain_id) if src else None, cert_state='draft', score=sc, extra={'document_id': o.document_id, 'page': o.page}))
-    return SearchResponse(query=q, mode=body.mode, hits=hits, expanded_terms=expanded)
+            o = db.get(Chunk, oid); doc = db.get(Document, o.document_id)
+            sname, skind = src_of(doc.source_id if doc else None)
+            title = doc.title if doc else '文档'
+            content = o.text
+            location = (o.heading_path or '') + (f' · 第{o.page}页' if o.page else '')
+            hits.append(SearchHit(id=oid, type='chunk', name=o.heading_path or f'chunk{o.seq}', display_name=title,
+                                  description=o.text[:200], domain_id=None, domain_name=None, cert_state='draft',
+                                  score=sc, title=title, content=content, highlighted=_highlight(content, q),
+                                  source_name=sname, source_kind=skind, location=location,
+                                  citation=f'{title} · {location}', extra={'document_id': o.document_id, 'page': o.page}))
+    groups: dict = {}
+    for i, h in enumerate(hits, 1):
+        h.extra['index'] = i
+        key = h.source_name or '本体概念'
+        g = groups.setdefault(key, {'source': key, 'source_kind': h.source_kind, 'hits': []})
+        g['hits'].append(h.model_dump())
+    return SearchResponse(query=q, mode=body.mode, hits=hits, expanded_terms=expanded, groups=list(groups.values()))

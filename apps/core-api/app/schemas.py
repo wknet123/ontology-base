@@ -65,6 +65,15 @@ class SearchHit(BaseModel):
     cert_state: str = 'draft'
     score: float = 0.0
     extra: dict = {}
+    title: str = ''
+    content: str = ''
+    highlighted: str = ''
+    source_name: str | None = None
+    source_kind: str | None = None
+    location: str = ''
+    citation: str = ''
+    attributes: list = []
+    evidence: list = []
 
 
 class SearchResponse(BaseModel):
@@ -72,3 +81,4 @@ class SearchResponse(BaseModel):
     mode: str
     hits: list[SearchHit]
     expanded_terms: list[str] = []
+    groups: list = []

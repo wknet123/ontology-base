@@ -781,6 +781,15 @@ ontology-base/
 
 ---
 
+## 19. 检索结果组织（knowledge-base 风格，已实现）
+
+- 每条结果：引用编号 `[index]` + 标题 + 高亮正文（`<em>`，HTML 转义防注入）+ 来源/定位 + 引用串（标题·来源文档）+ 结构化属性标签 + 证据原文（chunk span 实文）。
+- 按来源文档分组（响应 `groups`），控制台可切换平铺/分组。
+- 三层统一富内容：concept（描述/同义词/属性/指标/源表）、instance（属性键值 + 证据原文 + 来源文档）、chunk（全文 + 标题路径 + 页码）。
+- 实测：「火车票取票」→ 按 feishu-xinlv 分组，免取票/12306 代取/03 火车票 三条带引用与证据原文。
+
+---
+
 ## 附：参考
 
 - NVIDIA Auto Ontology：<https://github.com/NVIDIA/auto-ontology>（README 与 docs/architecture.md，Apache-2.0）
