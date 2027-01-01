@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Input, Select, Radio, Card, Tag, Collapse, Typography, Empty, Space, Switch } from 'antd'
+import { useSearchParams } from 'react-router-dom'
+import { Input, Select, Radio, Card, Tag, Collapse, Typography, Empty, Space, Switch, Alert } from 'antd'
 import { api } from '../api'
 const { Title } = Typography
 function Hit({ h }: any) {
@@ -12,6 +13,7 @@ function Hit({ h }: any) {
   </Card>)
 }
 export default function Search() {
+  const [params] = useSearchParams()
   const [domains, setDomains] = useState<any[]>([])
   const [sources, setSources] = useState<any[]>([])
   const [query, setQuery] = useState('')
@@ -20,15 +22,29 @@ export default function Search() {
   const [sourceId, setSourceId] = useState('')
   const [res, setRes] = useState<any>(null)
   const [grouped, setGrouped] = useState(true)
+  const doSearch = async (qq: string, m: string, src: string, dom: string) => {
+    const scoped = (m === 'source' && src) || (m === 'domain' && dom)
+    if (!qq && !scoped) return
+    try { setRes(await api.search({ query: qq, mode: m, domains: m === 'domain' && dom ? [dom] : [], sources: m === 'source' && src ? [src] : [], top_k: qq ? 10 : 50, pipeline: qq ? 'hybrid' : 'keyword' })) } catch (e) { }
+  }
   useEffect(() => { api.domains().then(setDomains); api.sources().then(setSources) }, [])
-  const run = async (q?: string) => { const qq = q ?? query; if (!qq) return; try { setRes(await api.search({ query: qq, mode, domains: mode === 'domain' && domainId ? [domainId] : [], sources: mode === 'source' && sourceId ? [sourceId] : [], top_k: 10 })) } catch (e) { } }
+  useEffect(() => {
+    const src = params.get('source') || ''; const dom = params.get('domain') || ''; const q = params.get('q') || ''
+    if (src) { setMode('source'); setSourceId(src); setQuery(q); doSearch(q, 'source', src, '') }
+    else if (dom) { setMode('domain'); setDomainId(dom); setQuery(q); doSearch(q, 'domain', '', dom) }
+  }, [])
+  const run = (q?: string) => doSearch((q ?? query).trim(), mode, sourceId, domainId)
+  const srcName = sources.find(s => s.id === sourceId)?.name
+  const domName = domains.find(d => d.id === domainId)?.display_name
   return (<div>
     <Title level={4}>本体检索</Title>
+    {(mode === 'source' && srcName) && <Alert style={{ marginBottom: 12 }} type='info' showIcon message={`已锁定来源：${srcName}（检索其摄入的本体内容，空查询浏览全部）`} />}
+    {(mode === 'domain' && domName) && <Alert style={{ marginBottom: 12 }} type='info' showIcon message={`已锁定领域：${domName}`} />}
     <Space wrap style={{ marginBottom: 16 }}>
-      <Input.Search placeholder='输入业务术语，如：合同 / 收入 / 客户' style={{ width: 320 }} enterButton='检索' value={query} onChange={e => setQuery(e.target.value)} onSearch={run} />
+      <Input.Search placeholder='输入业务术语，如：合同 / 收入 / 客户' style={{ width: 320 }} enterButton='检索' value={query} onChange={e => setQuery(e.target.value)} onSearch={run} allowClear />
       <Radio.Group value={mode} onChange={e => setMode(e.target.value)} optionType='button' options={[{ value: 'domain', label: '分领域' }, { value: 'source', label: '分来源' }, { value: 'cross_domain', label: '跨领域' }]} />
       {mode === 'domain' && <Select placeholder='选择领域' style={{ width: 160 }} value={domainId || undefined} onChange={v => setDomainId(v || '')} options={domains.map(d => ({ value: d.id, label: d.display_name }))} />}
-      {mode === 'source' && <Select placeholder='选择来源' style={{ width: 160 }} value={sourceId || undefined} onChange={v => setSourceId(v || '')} options={sources.map(s => ({ value: s.id, label: s.name }))} />}
+      {mode === 'source' && <Select placeholder='选择来源' style={{ width: 180 }} value={sourceId || undefined} onChange={v => setSourceId(v || '')} options={sources.map(s => ({ value: s.id, label: s.name }))} />}
     </Space>
     {res && <div>
       <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>模式：{res.mode} · 命中 {res.hits.length}{res.expanded_terms?.length ? ` · 跨域展开：${res.expanded_terms.join('、')}` : ''} <Switch size='small' checked={grouped} onChange={setGrouped} style={{ marginLeft: 8 }} /> 按来源分组</div>

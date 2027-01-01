@@ -812,6 +812,15 @@ ontology-base/
 
 ---
 
+## 22. 数据源 ↔ 本体检索联动（已实现）
+
+- 来源列表每行「检索」图标 → 跳转检索页并锁定该来源（`/search?mode=source&source=id`），自动展示其本体内容。
+- 检索页支持 URL 参数预填（mode/source/domain/q），锁定来源/领域横幅提示；空查询浏览全部（keyword 管线）。
+- **来源作用域检索修复**：分来源检索同时覆盖「概念映射」（结构化）与「文档→证据→实例」（非结构化）两条关联链，上传/飞书来源也能检索到其摄入本体。
+- 实测：demo-upload 检索图标 → 锁定来源 + 自动返回 6 条（含合同实例）。
+
+---
+
 ## 附：参考
 
 - NVIDIA Auto Ontology：<https://github.com/NVIDIA/auto-ontology>（README 与 docs/architecture.md，Apache-2.0）

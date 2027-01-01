@@ -23,12 +23,12 @@ def _vlit(v) -> str:
     return '[' + ','.join(f'{x:.6f}' for x in v) + ']'
 
 
-def _kw_concepts(db, q, domains, sources, certified_only, k):
+def _kw_concepts(db, q, domains, concept_scope, certified_only, k):
     stmt = select(Concept)
     if domains:
         stmt = stmt.where(Concept.domain_id.in_(domains))
-    if sources:
-        stmt = stmt.where(Concept.id.in_(select(Mapping.subject_id).where(Mapping.subject_type == 'concept', Mapping.source_id.in_(sources))))
+    if concept_scope is not None:
+        stmt = stmt.where(Concept.id.in_(concept_scope))
     like = f'%{q}%'
     stmt = stmt.where(or_(Concept.name.ilike(like), Concept.display_name.ilike(like), Concept.description.ilike(like), cast(Concept.synonyms, String).ilike(like)))
     if certified_only:
@@ -36,34 +36,34 @@ def _kw_concepts(db, q, domains, sources, certified_only, k):
     return db.scalars(stmt.limit(k)).all()
 
 
-def _vec_concepts(db, qv, domains, sources, k):
+def _vec_concepts(db, qv, domains, concept_scope, k):
     where = ['embedding IS NOT NULL']; p = {'q': _vlit(qv), 'k': k}
     if domains:
         where.append('domain_id = ANY(:domains)'); p['domains'] = domains
-    if sources:
-        where.append("id IN (SELECT subject_id FROM mapping WHERE subject_type='concept' AND source_id = ANY(:sources))"); p['sources'] = sources
+    if concept_scope is not None:
+        where.append('id = ANY(:cids)'); p['cids'] = concept_scope
     sql = f"SELECT id, (embedding <=> CAST(:q AS halfvec)) AS dist FROM concept WHERE {' AND '.join(where)} ORDER BY embedding <=> CAST(:q AS halfvec) LIMIT :k"
     return [(r.id, float(r.dist)) for r in db.execute(text(sql), p).all()]
 
 
-def _vec_chunks(db, qv, domains, sources, k):
+def _vec_chunks(db, qv, domains, doc_scope, k):
     where = ['c.embedding IS NOT NULL']; p = {'q': _vlit(qv), 'k': k}
     if domains:
         where.append('s.domain_id = ANY(:domains)'); p['domains'] = domains
-    if sources:
-        where.append('d.source_id = ANY(:sources)'); p['sources'] = sources
+    if doc_scope is not None:
+        where.append('c.document_id = ANY(:dids)'); p['dids'] = doc_scope
     sql = (f"SELECT c.id, c.document_id, (c.embedding <=> CAST(:q AS halfvec)) AS dist "
            f"FROM chunk c JOIN document d ON c.document_id=d.id JOIN source s ON d.source_id=s.id "
            f"WHERE {' AND '.join(where)} ORDER BY c.embedding <=> CAST(:q AS halfvec) LIMIT :k")
     return [(r.id, r.document_id, float(r.dist)) for r in db.execute(text(sql), p).all()]
 
 
-def _kw_instances(db, q, domains, sources, k):
+def _kw_instances(db, q, domains, instance_scope, k):
     stmt = select(Instance)
     if domains:
         stmt = stmt.where(Instance.concept_id.in_(select(Concept.id).where(Concept.domain_id.in_(domains))))
-    if sources:
-        stmt = stmt.where(Instance.concept_id.in_(select(Mapping.subject_id).where(Mapping.subject_type == 'concept', Mapping.source_id.in_(sources))))
+    if instance_scope is not None:
+        stmt = stmt.where(Instance.id.in_(instance_scope))
     like = f'%{q}%'
     stmt = stmt.where(or_(Instance.natural_key.ilike(like), cast(Instance.attrs, String).ilike(like)))
     return db.scalars(stmt.limit(k)).all()
@@ -93,6 +93,17 @@ def search(body: SearchRequest, db: Session = Depends(get_db)):
     q = body.query
     domains = body.domains if body.mode == 'domain' else []
     sources = body.sources if body.mode == 'source' else []
+    concept_scope = None; instance_scope = None; doc_scope = None
+    if sources:
+        doc_ids = [d.id for d in db.scalars(select(Document).where(Document.source_id.in_(sources))).all()]
+        chunk_ids = [c.id for c in db.scalars(select(Chunk).where(Chunk.document_id.in_(doc_ids))).all()] if doc_ids else []
+        inst_via_doc = list({e.instance_id for e in db.scalars(select(Evidence).where(Evidence.chunk_id.in_(chunk_ids))).all()}) if chunk_ids else []
+        map_concepts = list({m.subject_id for m in db.scalars(select(Mapping).where(Mapping.subject_type == 'concept', Mapping.source_id.in_(sources))).all()})
+        inst_via_map = [i.id for i in db.scalars(select(Instance).where(Instance.concept_id.in_(map_concepts))).all()] if map_concepts else []
+        inst_concepts = [i.concept_id for i in db.scalars(select(Instance).where(Instance.id.in_(inst_via_doc))).all()] if inst_via_doc else []
+        concept_scope = list(set(map_concepts) | set(inst_concepts))
+        instance_scope = list(set(inst_via_doc) | set(inst_via_map))
+        doc_scope = doc_ids
     layers = body.layers or ['concept', 'instance', 'chunk']
     k = max(body.top_k, 10)
     cands: dict = {}
@@ -113,17 +124,17 @@ def search(body: SearchRequest, db: Session = Depends(get_db)):
 
     pipe = body.pipeline
     if 'concept' in layers and pipe in ('hybrid', 'keyword'):
-        for i, c in enumerate(_kw_concepts(db, q, domains, sources, body.certified_only, k)):
+        for i, c in enumerate(_kw_concepts(db, q, domains, concept_scope, body.certified_only, k)):
             add('concept', c.id, i, f'{c.name} {c.display_name} {c.description}')
     if 'concept' in layers and pipe in ('hybrid', 'vector'):
-        for i, (cid, dist) in enumerate(_vec_concepts(db, qvec(), domains, sources, k)):
+        for i, (cid, dist) in enumerate(_vec_concepts(db, qvec(), domains, concept_scope, k)):
             c = db.get(Concept, cid)
             if c and (not body.certified_only or c.cert_state == 'certified'):
                 add('concept', cid, i, f'{c.name} {c.display_name} {c.description}')
 
     vchunks = []
     if ('instance' in layers or 'chunk' in layers) and pipe in ('hybrid', 'vector'):
-        vchunks = _vec_chunks(db, qvec(), domains, sources, k)
+        vchunks = _vec_chunks(db, qvec(), domains, doc_scope, k)
         if 'chunk' in layers:
             for i, (chid, docid, dist) in enumerate(vchunks):
                 ch = db.get(Chunk, chid)
@@ -142,7 +153,7 @@ def search(body: SearchRequest, db: Session = Depends(get_db)):
                     add('instance', iid, i, inst.natural_key + ' ' + json.dumps(inst.attrs, ensure_ascii=False))
 
     if 'instance' in layers and pipe in ('hybrid', 'keyword'):
-        for i, inst in enumerate(_kw_instances(db, q, domains, sources, k)):
+        for i, inst in enumerate(_kw_instances(db, q, domains, instance_scope, k)):
             add('instance', inst.id, i, inst.natural_key + ' ' + json.dumps(inst.attrs, ensure_ascii=False))
 
     expanded: list[str] = []

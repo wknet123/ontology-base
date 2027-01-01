@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Tabs, Input, Button, Typography, App, Empty } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../api'
@@ -12,6 +13,7 @@ const { Title } = Typography
 const TABS = [{ key: 'all', label: '全部' }, { key: 'database', label: '业务数据库' }, { key: 'feishu_drive', label: '飞书网盘' }, { key: 'upload', label: '文档上传' }, { key: 'api', label: 'API 接入' }]
 export default function Sources() {
   const { message, modal } = App.useApp()
+  const nav = useNavigate()
   const [active, setActive] = useState('all')
   const [query, setQuery] = useState('')
   const [sources, setSources] = useState<any[]>([])
@@ -35,7 +37,7 @@ export default function Sources() {
     <Tabs activeKey={active} onChange={setActive} items={tabItems} />
     <Input.Search placeholder='搜索来源名称…' allowClear style={{ width: 300, marginBottom: 16 }} onChange={e => setQuery(e.target.value)} />
     {active === 'api' ? <Empty description='API 接入连接器待实现（REST 拉取 / Webhook 推送）' /> :
-      <SourceTable sources={filtered} kind={active} busy={busy} onRun={onRun} onEdit={setEditing} onDelete={onDelete} onBrowse={(s: any) => setBrowsing({ source: s, kind: s.kind })} onDocs={setDocsView} />}
+      <SourceTable sources={filtered} kind={active} busy={busy} onRun={onRun} onEdit={setEditing} onDelete={onDelete} onBrowse={(s: any) => setBrowsing({ source: s, kind: s.kind })} onDocs={setDocsView} onSearch={(s: any) => nav(`/search?mode=source&source=${s.id}`)} />}
     {creating && <CreateModal domains={domains} reload={load} initialKind={active} onClose={() => setCreating(false)} />}
     {editing && <EditModal source={editing} domains={domains} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); message.success('已保存修改') }} />}
     {browsing?.kind === 'database' && <DatabaseBrowser source={browsing.source} onClose={() => setBrowsing(null)} />}
