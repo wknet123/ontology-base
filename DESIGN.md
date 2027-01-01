@@ -858,6 +858,20 @@ ontology-base/
 - **复杂查询对照**：分组计数 B=AO；按城市销售额 B 选对城市列（AO 反而失败）；Top 库存项 B 与 AO **join warehouse.stockitems 取名称、结果完全一致**（207324…）。
 - **多跳连接+过滤**：「USB food flash drive - sushi roll 在 Pennsylvania 2015 年 6 月的收入」需 orderlines→orders→customers→application.cities→stateprovinces 多跳 join + 州名/日期过滤。catalog 扩 application schema + revenue 口径约定（orderlines quantity×unitprice + orderdate）后，B 返回 **512**，与 auto-ontology/ground-truth 一致。
 - **相对日期+发货语义**：「上周发货订单数」AO 用 pickingcompletedwhen（拣货完成≈发货）并锚定数据最大日期（历史数据非 CURRENT_DATE）得 434；B 原用 orderdate+CURRENT_DATE 得 0。grounding 增约定（相对时间锚定 MAX(col)、shipped 用 pickingcompletedwhen）后 B 返回 **434** 与 AO 一致。
+- **补货语义方向**：「库存满足补货水平的商品」AO 解为需补货 quantityonhand<=reorderlevel（2 项），B 原解为 >=（高库存大量项）。grounding 增约定（补货水平＝需补货＝库存<=reorderlevel，stockitemholdings join stockitems 取名称）后 B 返回同 2 项且带名称，与 AO 一致。
+
+---
+
+## 26. 领域语义规则层（可配置，已实现）
+
+将硬编码 grounding 约定改为**存库、按领域注入、可 CRUD** 的语义规则，贴近 auto-ontology 的本体驱动方式。
+
+- `SemanticRule` 模型：domain_id（可空＝全局）/name/category（metric/date_anchor/column_semantics/term_direction/general）/rule_text/enabled。
+- CRUD API：`/api/v1/semantic-rules`（GET 按领域+全局、POST/PUT/DELETE）。
+- SQL 生成：按来源领域 + 全局取启用规则，注入提示词「领域语义规则」，移除硬编码业务约定。
+- 默认 5 规则（从既有约定迁移）：销售额口径、相对日期锚定、发货标记列、地理名称列、补货水平方向。
+- 前端「语义规则」页：列表 + 新建/编辑/删除 + 启用开关。
+- 验证：规则驱动下三查询仍与 auto-ontology 一致（512 / 434 / 补货 2 项）；新增业务约定无需改代码。
 
 ---
 

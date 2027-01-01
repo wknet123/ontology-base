@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from ontology_metamodel import Source
+from sqlalchemy import select, or_
+from ontology_metamodel import Source, SemanticRule
 from model_gateway import ModelGateway
 from ..db import get_db
 from ..auth import require_token
@@ -22,7 +23,9 @@ def query(body: QueryBody, db: Session = Depends(get_db)):
     if not source or source.kind != 'database':
         raise HTTPException(400, 'database source required')
     ctx = build_context(db, source)
-    sql, expl = generate_sql(_gw, body.question, ctx)
+    rules = db.scalars(select(SemanticRule).where(SemanticRule.enabled == True, or_(SemanticRule.domain_id == source.domain_id, SemanticRule.domain_id.is_(None)))).all()
+    rules_text = '\n'.join(f'- [{r.category}] {r.rule_text}' for r in rules)
+    sql, expl = generate_sql(_gw, body.question, ctx, rules_text)
     if not sql:
         raise HTTPException(400, 'no SQL generated')
     err = None
@@ -33,7 +36,7 @@ def query(body: QueryBody, db: Session = Depends(get_db)):
         except Exception as e:
             err = str(e)[:300]
             if attempt == 0:
-                sql, expl = generate_sql(_gw, body.question, ctx, error=err)
+                sql, expl = generate_sql(_gw, body.question, ctx, rules_text, error=err)
                 if not sql:
                     break
     return {'ok': False, 'question': body.question, 'sql': sql, 'error': err}

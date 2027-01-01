@@ -205,6 +205,16 @@ class ApiToken(Base, TimestampMixin):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class SemanticRule(Base, TimestampMixin):
+    __tablename__ = "semantic_rule"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    domain_id: Mapped[str | None] = mapped_column(ForeignKey("domain.id", ondelete="CASCADE"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(256))
+    category: Mapped[str] = mapped_column(String(64), default="general")
+    rule_text: Mapped[str] = mapped_column(Text, default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class LightOntology(Base, TimestampMixin):
     __tablename__ = "light_ontology"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
