@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../api'
-export default function FeishuPanel({ domains, notify, reload }: any) {
+export default function FeishuPanel({ domains, notify, reload, onDone }: any) {
   const [f, setF] = useState({ name: '', domain_id: '', mode: 'folder', folder_token: '', doc_tokens: '', doc_type: 'docx', app_id: '', app_secret: '' })
   const [busy, setBusy] = useState(false)
   const set = (k: string, v: string) => setF({ ...f, [k]: v })
@@ -22,7 +22,7 @@ export default function FeishuPanel({ domains, notify, reload }: any) {
       const s = await api.createSource({ kind: 'feishu_drive', name: f.name, domain_id: f.domain_id || null, config: buildConfig() })
       const t = await api.testSource(s.id)
       notify({ ok: t.ok, msg: `测试 ${f.name}: ` + (t.ok ? `连接成功（${t.files ?? 'token'} 个对象）` : t.error) })
-      reload()
+      reload(); onDone?.()
     } catch (e) { notify({ ok: false, msg: String(e) }) }
     setBusy(false)
   }

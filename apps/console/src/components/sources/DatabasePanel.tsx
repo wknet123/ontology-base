@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../api'
-export default function DatabasePanel({ domains, notify, reload }: any) {
+export default function DatabasePanel({ domains, notify, reload, onDone }: any) {
   const [f, setF] = useState({ name: '', domain_id: '', dbtype: 'postgresql', host: '', port: '5432', db: '', user: '', password: '', schema: 'public' })
   const [advanced, setAdvanced] = useState(false)
   const [raw, setRaw] = useState('')
@@ -19,7 +19,7 @@ export default function DatabasePanel({ domains, notify, reload }: any) {
       const s = await api.createSource({ kind: 'database', name: f.name, domain_id: f.domain_id || null, config: buildConfig() })
       const t = await api.testSource(s.id)
       notify({ ok: t.ok, msg: `测试 ${f.name}: ` + (t.ok ? `连接成功（${t.tables} 张表）` : t.error) })
-      reload()
+      reload(); onDone?.()
     } catch (e) { notify({ ok: false, msg: String(e) }) }
     setBusy(false)
   }

@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { api, getToken } from '../../api'
-export default function UploadPanel({ domains, notify, reload }: any) {
+export default function UploadPanel({ domains, notify, reload, onDone }: any) {
   const [file, setFile] = useState<File | null>(null)
   const [domainId, setDomainId] = useState('')
   const [lo, setLo] = useState('')
@@ -25,7 +25,7 @@ export default function UploadPanel({ domains, notify, reload }: any) {
     if (status === 'uploading' || status === 'extracting') { xhrRef.current?.abort() }
     else if (status === 'done' && result?.document_id) { await api.deleteDocument(result.document_id, true); notify({ ok: true, msg: '已取消并删除文档' }); setStatus('idle'); setResult(null); setFile(null); reload() }
   }
-  const confirm = () => { setStatus('idle'); setResult(null); setFile(null); setPercent(0); reload() }
+  const confirm = () => { setStatus('idle'); setResult(null); setFile(null); setPercent(0); reload(); onDone?.() }
   const working = status === 'uploading' || status === 'extracting'
   return (<div className='space-y-3'>
     <div className={'rounded-lg border-2 border-dashed p-6 text-center text-sm ' + (drag ? 'border-indigo-500 bg-slate-800' : 'border-slate-700 bg-slate-900')}
