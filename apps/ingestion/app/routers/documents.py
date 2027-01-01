@@ -27,13 +27,31 @@ def get_document(doc_id: str, db: Session = Depends(get_db)):
                         'text': c.text[:500], 'has_embedding': c.embedding is not None} for c in chunks]}
 
 
+@router.get('/{doc_id}/references')
+def document_references(doc_id: str, db: Session = Depends(get_db)):
+    from sqlalchemy import func
+    from ontology_metamodel import Evidence
+    if not db.get(Document, doc_id):
+        raise HTTPException(404, 'document not found')
+    chids = select(Chunk.id).where(Chunk.document_id == doc_id)
+    chunks = db.scalar(select(func.count()).select_from(Chunk).where(Chunk.document_id == doc_id)) or 0
+    evidence = db.scalar(select(func.count()).select_from(Evidence).where(Evidence.chunk_id.in_(chids))) or 0
+    return {'chunks': chunks, 'evidence': evidence, 'total': evidence}
+
+
 @router.delete('/{doc_id}')
-def delete_document(doc_id: str, db: Session = Depends(get_db)):
+def delete_document(doc_id: str, force: bool = False, db: Session = Depends(get_db)):
+    from sqlalchemy import func
+    from ontology_metamodel import Evidence
     d = db.get(Document, doc_id)
     if not d:
         raise HTTPException(404, 'document not found')
+    chids = select(Chunk.id).where(Chunk.document_id == doc_id)
+    evidence = db.scalar(select(func.count()).select_from(Evidence).where(Evidence.chunk_id.in_(chids))) or 0
+    if evidence > 0 and not force:
+        raise HTTPException(409, detail={'message': '文档被证据引用，需 force=true 强制删除', 'references': {'evidence': evidence}})
     db.delete(d); db.commit()
-    return {'deleted': doc_id}
+    return {'deleted': doc_id, 'forced': force}
 
 
 @router.post('/{doc_id}/extract')

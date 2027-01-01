@@ -790,6 +790,16 @@ ontology-base/
 
 ---
 
+## 20. 删除引用保护（已实现）
+
+- 被本体引用的资源禁止静默删除：**来源**（概念映射/文档/表目录）、**文档**（证据引用）、**概念**（实例/对齐/关系/映射/指标）。
+- 删除前检查引用计数，被引用返回 **409 + references 明细**；需 `force=true` 才级联删除。
+- 引用查询接口：`/sources/{id}/references`、`/concepts/{id}/references`、`/documents/{id}/references`。
+- 控制台删除先查引用，弹窗展示引用计数并要求强制确认；上传取消用 force 删除新建文档；本体页概念删除带保护。
+- 实测：来源(14 引用)/概念(11 引用)/文档(6 证据) 无 force 均 409；无引用资源正常删除。
+
+---
+
 ## 附：参考
 
 - NVIDIA Auto Ontology：<https://github.com/NVIDIA/auto-ontology>（README 与 docs/architecture.md，Apache-2.0）

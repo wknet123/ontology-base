@@ -26,7 +26,17 @@ export default function Sources() {
   const notify = setAction
   const onTest = async (s: any) => { setBusy(s.id); notify({ ok: null, msg: `测试 ${s.name} …` }); try { const t = await api.testSource(s.id); notify({ ok: t.ok, msg: `测试 ${s.name}: ` + (t.ok ? `连接成功（${t.tables ?? t.files ?? 'token'} 个对象）` : t.error) }) } catch (e) { notify({ ok: false, msg: String(e) }) } setBusy(null) }
   const onRun = async (s: any) => { setBusy(s.id); notify({ ok: null, msg: `${s.kind === 'feishu_drive' ? '同步' : '接入'} ${s.name} 中（可能耗时数十秒）…` }); try { const r = await api.runSource(s.id); notify({ ok: true, msg: `完成 ${s.name}: ` + JSON.stringify(r.stats || r) }); load() } catch (e) { notify({ ok: false, msg: `失败 ${s.name}: ` + String(e) }) } setBusy(null) }
-  const onDelete = async (s: any) => { if (window.confirm(`删除来源「${s.name}」？其文档/映射/目录将级联删除。`)) { await api.deleteSource(s.id); load() } }
+  const onDelete = async (s: any) => {
+    const refs = await api.sourceReferences(s.id)
+    if (refs.total > 0) {
+      if (!window.confirm(`来源「${s.name}」正被本体引用：${refs.mappings} 个概念映射、${refs.documents} 篇文档、${refs.catalog_tables} 张表目录。\n强制删除将级联移除这些引用，可能破坏本体血缘。是否强制删除？`)) return
+      await api.deleteSource(s.id, true)
+    } else {
+      if (!window.confirm(`删除来源「${s.name}」？`)) return
+      await api.deleteSource(s.id, false)
+    }
+    load()
+  }
   const filtered = sources.filter(s => s.kind === active)
   const actCls = action.ok === true ? 'border-green-700 bg-green-950 text-green-300' : action.ok === false ? 'border-red-700 bg-red-950 text-red-300' : 'border-slate-700 bg-slate-800 text-slate-300'
   const panelProps = { domains, notify, reload: load }

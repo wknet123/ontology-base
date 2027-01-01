@@ -5,6 +5,7 @@ from ontology_metamodel import Domain, Concept, Attribute, Relationship, Metric
 from ..db import get_db
 from ..auth import require_token
 from ..schemas import ConceptCreate, ConceptRead
+from ..services.references import concept_refs
 
 router = APIRouter(prefix='/api/v1/concepts', tags=['concepts'], dependencies=[Depends(require_token)])
 
@@ -24,6 +25,25 @@ def create_concept(body: ConceptCreate, db: Session = Depends(get_db)):
     c = Concept(**body.model_dump())
     db.add(c); db.commit(); db.refresh(c)
     return c
+
+
+@router.get('/{concept_id}/references')
+def concept_references(concept_id: str, db: Session = Depends(get_db)):
+    if not db.get(Concept, concept_id):
+        raise HTTPException(404, 'concept not found')
+    return concept_refs(db, concept_id)
+
+
+@router.delete('/{concept_id}')
+def delete_concept(concept_id: str, force: bool = False, db: Session = Depends(get_db)):
+    c = db.get(Concept, concept_id)
+    if not c:
+        raise HTTPException(404, 'concept not found')
+    refs = concept_refs(db, concept_id)
+    if refs['total'] > 0 and not force:
+        raise HTTPException(409, detail={'message': '概念被引用，需 force=true 强制删除', 'references': refs})
+    db.delete(c); db.commit()
+    return {'deleted': concept_id, 'forced': force, 'references': refs}
 
 
 @router.get('/{concept_id}')

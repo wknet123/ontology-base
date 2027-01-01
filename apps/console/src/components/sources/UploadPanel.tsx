@@ -23,7 +23,7 @@ export default function UploadPanel({ domains, notify, reload }: any) {
   }
   const cancel = async () => {
     if (status === 'uploading' || status === 'extracting') { xhrRef.current?.abort() }
-    else if (status === 'done' && result?.document_id) { await api.deleteDocument(result.document_id); notify({ ok: true, msg: '已取消并删除文档' }); setStatus('idle'); setResult(null); setFile(null); reload() }
+    else if (status === 'done' && result?.document_id) { await api.deleteDocument(result.document_id, true); notify({ ok: true, msg: '已取消并删除文档' }); setStatus('idle'); setResult(null); setFile(null); reload() }
   }
   const confirm = () => { setStatus('idle'); setResult(null); setFile(null); setPercent(0); reload() }
   const working = status === 'uploading' || status === 'extracting'

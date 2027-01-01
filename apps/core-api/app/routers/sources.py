@@ -6,6 +6,7 @@ from ontology_metamodel import Source, Domain
 from ..db import get_db
 from ..auth import require_token
 from ..schemas import SourceCreate, SourceRead
+from ..services.references import source_refs
 
 router = APIRouter(prefix='/api/v1/sources', tags=['sources'], dependencies=[Depends(require_token)])
 
@@ -62,10 +63,20 @@ def update_source(source_id: str, body: SourceUpdate, db: Session = Depends(get_
     return s
 
 
+@router.get('/{source_id}/references')
+def source_references(source_id: str, db: Session = Depends(get_db)):
+    if not db.get(Source, source_id):
+        raise HTTPException(404, 'source not found')
+    return source_refs(db, source_id)
+
+
 @router.delete('/{source_id}')
-def delete_source(source_id: str, db: Session = Depends(get_db)):
+def delete_source(source_id: str, force: bool = False, db: Session = Depends(get_db)):
     s = db.get(Source, source_id)
     if not s:
         raise HTTPException(404, 'source not found')
+    refs = source_refs(db, source_id)
+    if refs['total'] > 0 and not force:
+        raise HTTPException(409, detail={'message': '来源被本体引用，需 force=true 强制删除', 'references': refs})
     db.delete(s); db.commit()
-    return {'deleted': source_id}
+    return {'deleted': source_id, 'forced': force, 'references': refs}
