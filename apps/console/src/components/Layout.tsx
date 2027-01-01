@@ -1,5 +1,5 @@
 import { Layout, Menu } from 'antd'
-import { DashboardOutlined, DatabaseOutlined, ApartmentOutlined, SearchOutlined, PartitionOutlined, SafetyCertificateOutlined, SettingOutlined } from '@ant-design/icons'
+import { DashboardOutlined, DatabaseOutlined, ApartmentOutlined, SearchOutlined, PartitionOutlined, SafetyCertificateOutlined, SettingOutlined, ConsoleSqlOutlined } from '@ant-design/icons'
 import { useNavigate, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 const { Sider, Content } = Layout
@@ -8,6 +8,7 @@ const items = [
   { key: '/sources', icon: <DatabaseOutlined />, label: '数据接入' },
   { key: '/ontology', icon: <ApartmentOutlined />, label: '本体管理' },
   { key: '/search', icon: <SearchOutlined />, label: '本体检索' },
+  { key: '/query', icon: <ConsoleSqlOutlined />, label: '数据问答' },
   { key: '/graph', icon: <PartitionOutlined />, label: '本体图谱' },
   { key: '/governance', icon: <SafetyCertificateOutlined />, label: '治理认证' },
   { key: '/settings', icon: <SettingOutlined />, label: '设置' },

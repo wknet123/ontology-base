@@ -56,6 +56,7 @@ export const api = {
   feishuPreview: (id: string, token: string, type: string) => req(`/api/v1/feishu/preview?source_id=${id}&token=${token}&type=${type}`),
   deleteDocument: (id: string, force = false) => req(`/api/v1/documents/${id}?force=${force}`, { method: 'DELETE' }),
   search: (b: any) => req('/api/v1/search', { method: 'POST', body: JSON.stringify(b) }),
+  query: (question: string, sourceId: string) => req('/api/v1/query', { method: 'POST', body: JSON.stringify({ question, source_id: sourceId }) }),
   graph: (domainId?: string, align = true) => req('/api/v1/graph?include_alignments=' + align + (domainId ? '&domain_id=' + domainId : '')),
   reviewQueue: () => req('/api/v1/review-queue'),
   alignments: () => req('/api/v1/alignments'),

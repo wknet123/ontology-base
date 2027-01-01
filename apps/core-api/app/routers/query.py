@@ -1,0 +1,32 @@
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from ontology_metamodel import Source
+from model_gateway import ModelGateway
+from ..db import get_db
+from ..auth import require_token
+from ..services.data_query import build_context, generate_sql, execute_sql
+
+router = APIRouter(prefix='/api/v1/query', tags=['query'], dependencies=[Depends(require_token)])
+_gw = ModelGateway()
+
+
+class QueryBody(BaseModel):
+    question: str
+    source_id: str
+
+
+@router.post('')
+def query(body: QueryBody, db: Session = Depends(get_db)):
+    source = db.get(Source, body.source_id)
+    if not source or source.kind != 'database':
+        raise HTTPException(400, 'database source required')
+    tables_ctx, metrics_ctx, joins_ctx = build_context(db, source)
+    sql, expl = generate_sql(_gw, body.question, tables_ctx, metrics_ctx, joins_ctx)
+    if not sql:
+        raise HTTPException(400, 'no SQL generated')
+    try:
+        cols, rows = execute_sql(source.config['url'], sql)
+    except Exception as e:
+        return {'ok': False, 'question': body.question, 'sql': sql, 'error': str(e)[:300]}
+    return {'ok': True, 'question': body.question, 'sql': sql, 'explanation': expl, 'columns': cols, 'rows': rows, 'row_count': len(rows)}

@@ -846,6 +846,16 @@ ontology-base/
 
 ---
 
+## 25. 数据问答 Text-to-SQL（选项 B，与 auto-ontology 结果一致）
+
+补齐 auto-ontology 的「基于本体生成 SQL 查业务库」能力（此前仅本体检索，不算实际数据）。
+
+- `POST /api/v1/query {question, source_id}`：本体上下文（catalog 表列 + 指标口径 + join_path）→ LLM grounded Text-to-SQL（think=False）→ 只读校验（仅 SELECT，禁写）→ 查源库（statement_timeout 15s，限 100 行）→ 返回 SQL + rows + explanation。
+- 前端「数据问答」页：选数据库来源 + 问题 → SQL + 结果表。
+- **与 auto-ontology 对照验证**（同库 wideworldimporters，登录其 API 取答案）：客户数 663、订单数 73595、SUM 数量 9310904、AVG 单价 45.20706575285638 —— B 与 auto-ontology **数值精确一致**，SQL 语义等价。
+
+---
+
 ## 附：参考
 
 - NVIDIA Auto Ontology：<https://github.com/NVIDIA/auto-ontology>（README 与 docs/architecture.md，Apache-2.0）
