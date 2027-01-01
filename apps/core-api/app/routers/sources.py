@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from ontology_metamodel import Source, Domain
+from ontology_metamodel import Source, Domain, cleanup_source
 from ..db import get_db
 from ..auth import require_token
 from ..schemas import SourceCreate, SourceRead
@@ -78,5 +78,6 @@ def delete_source(source_id: str, force: bool = False, db: Session = Depends(get
     refs = source_refs(db, source_id)
     if refs['total'] > 0 and not force:
         raise HTTPException(409, detail={'message': '来源被本体引用，需 force=true 强制删除', 'references': refs})
+    cleanup = cleanup_source(db, source_id)
     db.delete(s); db.commit()
-    return {'deleted': source_id, 'forced': force, 'references': refs}
+    return {'deleted': source_id, 'forced': force, 'references': refs, 'ontology_cleanup': cleanup}

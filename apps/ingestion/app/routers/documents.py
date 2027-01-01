@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from ontology_metamodel import Document, Chunk, Source
+from ontology_metamodel import Document, Chunk, Source, cleanup_document
 from ..db import get_db
 from ..gateway import gw
 from ..services.ontology_store import get_light_ontology
@@ -73,8 +73,9 @@ def delete_document(doc_id: str, force: bool = False, db: Session = Depends(get_
     evidence = db.scalar(select(func.count()).select_from(Evidence).where(Evidence.chunk_id.in_(chids))) or 0
     if evidence > 0 and not force:
         raise HTTPException(409, detail={'message': '文档被证据引用，需 force=true 强制删除', 'references': {'evidence': evidence}})
+    cleanup = cleanup_document(db, doc_id)
     db.delete(d); db.commit()
-    return {'deleted': doc_id, 'forced': force}
+    return {'deleted': doc_id, 'forced': force, 'ontology_cleanup': cleanup}
 
 
 @router.post('/{doc_id}/extract')

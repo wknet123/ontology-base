@@ -800,6 +800,18 @@ ontology-base/
 
 ---
 
+## 21. 删除同步更新本体（已实现）
+
+强制删除资源时同步清理派生本体元素，避免孤儿：
+
+- **删文档**：移除仅由该文档证据支撑的实例（连同证据/实例关系）；多文档支撑的实例仅移除本文档证据，实例保留。
+- **删来源**：逐文档清理派生实例 + 回收所属领域中「无实例 / 无其他来源映射 / 无对齐」的自动生成概念（certified/reviewed 概念保留）。
+- 共享 `cleanup_document`/`cleanup_source`（metamodel 包），core-api 与 ingestion 删除端点共用；删除响应返回 `ontology_cleanup` 统计。
+- 概念回收按领域孤儿判定，兼容结构化（映射）与非结构化（证据）两种来源关联。
+- 实测：临时域上传合同（4 实例 2 概念）→ 强制删来源 → 实例 0 / 概念 0，pruned_concepts=2。
+
+---
+
 ## 附：参考
 
 - NVIDIA Auto Ontology：<https://github.com/NVIDIA/auto-ontology>（README 与 docs/architecture.md，Apache-2.0）
