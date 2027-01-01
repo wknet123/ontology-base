@@ -25,19 +25,26 @@ def build_context(db, source):
     tables = db.scalars(select(CatalogTable).where(CatalogTable.source_id == source.id)).all()
     eng = create_engine(url, connect_args={'options': '-c statement_timeout=8000'})
     tlines = []
+    sample_budget = 30
     for t in tables:
         sch = t.schema or schema
         cols = db.scalars(select(CatalogColumn).where(CatalogColumn.table_id == t.id)).all()
         parts = []
+        per_table = 0
         for c in cols:
             desc = f' /*{c.description}*/' if c.description else ''
             samples = ''
-            if 'CHAR' in c.dtype.upper() or 'TEXT' in c.dtype.upper():
+            dt = c.dtype.upper()
+            mlen = re.search(r'\((\d+)\)', dt)
+            short = 'VARCHAR' in dt and (not mlen or int(mlen.group(1)) <= 100)
+            if short and sample_budget > 0 and per_table < 2:
                 try:
                     with eng.connect() as conn:
+                        conn.execute(text("SET statement_timeout='3000'"))
                         vals = [r[0] for r in conn.execute(text(f'SELECT DISTINCT "{c.name}" FROM (SELECT "{c.name}" FROM "{sch}"."{t.name}" LIMIT 1000) s WHERE "{c.name}" IS NOT NULL LIMIT 5')).all()]
                     if vals:
                         samples = ' e.g.[' + ', '.join(str(v)[:25] for v in vals) + ']'
+                        sample_budget -= 1; per_table += 1
                 except Exception:
                     pass
             parts.append(f'{c.name} {c.dtype}{desc}{samples}')
