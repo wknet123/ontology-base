@@ -3,6 +3,7 @@ import hashlib
 from ontology_metamodel import Document, Chunk
 from light_ontology import parse_file, chunk_blocks
 from .extract import extract_document
+from . import storage
 
 
 def ingest_bytes(db, gw, source, filename: str, content: bytes, lo) -> tuple[str, dict]:
@@ -13,6 +14,10 @@ def ingest_bytes(db, gw, source, filename: str, content: bytes, lo) -> tuple[str
     doc = Document(source_id=source.id, title=filename, raw_uri='',
                    hash=hashlib.sha256(content).hexdigest(), parsed={'blocks': len(blocks)})
     db.add(doc); db.flush()
+    try:
+        doc.raw_uri = storage.put_object(f'{doc.id}/{filename}', content)
+    except Exception:
+        pass
     for d in drafts:
         db.add(Chunk(document_id=doc.id, seq=d.seq, text=d.text, heading_path=d.heading_path, page=d.page))
     db.flush()

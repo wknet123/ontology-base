@@ -92,12 +92,19 @@ services:
       RERANK_MODEL: ${RERANK_MODEL:-nvidia/Nemotron-3.5-Rerank-8B-BF16}
       FEISHU_APP_ID: ${FEISHU_APP_ID:-}
       FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-ontology}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-ontology-dev-pw}
+      MINIO_BUCKET: ${MINIO_BUCKET:-ontology-docs}
+      MINIO_SECURE: "false"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "${INGESTION_PORT:-3102}:3002"
     depends_on:
       core-api:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     networks: [backend, frontend]
     restart: unless-stopped
@@ -134,6 +141,25 @@ services:
     networks: [frontend]
     restart: unless-stopped
 
+  minio:
+    image: ${MINIO_IMAGE:-docker.m.daocloud.io/pgsty/silo:RELEASE.2026-08-06T00-00-00Z}
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ontology}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-ontology-dev-pw}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9002}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9003}:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [backend]
+    restart: unless-stopped
+
 networks:
   backend:
     internal: true
@@ -141,3 +167,4 @@ networks:
 
 volumes:
   pgdata:
+  miniodata:

@@ -27,6 +27,17 @@ export const api = {
   documents: (sourceId?: string) => req('/api/v1/documents' + (sourceId ? `?source_id=${sourceId}` : '')),
   documentDetail: (id: string) => req(`/api/v1/documents/${id}`),
   documentInstances: (id: string) => req(`/api/v1/documents/${id}/instances`),
+  downloadDocument: async (id: string, title: string) => {
+    const res = await fetch(`/api/v1/documents/${id}/raw`, { headers: { Authorization: `Bearer ${getToken()}` } })
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
+    const blob = await res.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = title; a.click(); URL.revokeObjectURL(url)
+  },
+  replaceDocument: async (id: string, file: File) => {
+    const fd = new FormData(); fd.append('file', file)
+    const res = await fetch(`/api/v1/documents/${id}/replace`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd })
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
+    return res.json()
+  },
   testSource: (id: string) => req(`/api/v1/sources/${id}/test`, { method: 'POST' }),
   runSource: (id: string) => req(`/api/v1/sources/${id}/run`, { method: 'POST' }),
   upload: async (file: File, domainId: string, lo?: string, sourceName = 'upload') => {

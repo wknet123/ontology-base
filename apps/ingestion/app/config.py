@@ -8,6 +8,11 @@ class Settings(BaseSettings):
     api_token: str = 'ontology-dev-token'
     feishu_app_id: str = ''
     feishu_app_secret: str = ''
+    minio_endpoint: str = 'minio:9000'
+    minio_access_key: str = 'ontology'
+    minio_secret_key: str = 'ontology-dev-pw'
+    minio_bucket: str = 'ontology-docs'
+    minio_secure: bool = False
 
 
 settings = Settings()

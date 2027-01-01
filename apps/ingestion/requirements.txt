@@ -5,3 +5,4 @@ psycopg[binary]>=3.2
 pydantic>=2.8
 pydantic-settings>=2.4
 python-multipart>=0.0.9
+minio>=7.2

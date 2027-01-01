@@ -833,6 +833,18 @@ ontology-base/
 
 ---
 
+## 24. MinIO 对象存储（文档原始文件，已实现）
+
+- 引入 MinIO 兼容容器（`pgsty/silo` 镜像，复用已拉取镜像），compose 服务 `minio`（API 9002 / 控制台 9003，避让 ragflow 9000/9001），bucket `ontology-docs`，卷 `miniodata`。
+- **存储**：上传/飞书摄入将原始文件存 MinIO（key=`{doc_id}/{filename}`），`Document.raw_uri=bucket/key`（此前 raw_uri 为空，仅存分块）。
+- **修改**：`POST /documents/{id}/replace` 替换文件 → 删旧对象 + 存新 + 重解析重抽取。
+- **删除**：`DELETE /documents/{id}` 同步删 MinIO 对象 + 清理派生本体。
+- **下载**：`GET /documents/{id}/raw` 从 MinIO 流式返回原件。
+- 前端文档浏览器：下载原件 + 替换文件按钮。
+- 实测：上传下载 200/285B、替换后 200/98B + 重抽取、删除后 404 + 清理 1 实例。
+
+---
+
 ## 附：参考
 
 - NVIDIA Auto Ontology：<https://github.com/NVIDIA/auto-ontology>（README 与 docs/architecture.md，Apache-2.0）
