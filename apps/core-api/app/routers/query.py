@@ -21,12 +21,19 @@ def query(body: QueryBody, db: Session = Depends(get_db)):
     source = db.get(Source, body.source_id)
     if not source or source.kind != 'database':
         raise HTTPException(400, 'database source required')
-    tables_ctx, metrics_ctx, joins_ctx = build_context(db, source)
-    sql, expl = generate_sql(_gw, body.question, tables_ctx, metrics_ctx, joins_ctx)
+    ctx = build_context(db, source)
+    sql, expl = generate_sql(_gw, body.question, ctx)
     if not sql:
         raise HTTPException(400, 'no SQL generated')
-    try:
-        cols, rows = execute_sql(source.config['url'], sql)
-    except Exception as e:
-        return {'ok': False, 'question': body.question, 'sql': sql, 'error': str(e)[:300]}
-    return {'ok': True, 'question': body.question, 'sql': sql, 'explanation': expl, 'columns': cols, 'rows': rows, 'row_count': len(rows)}
+    err = None
+    for attempt in range(2):
+        try:
+            cols, rows = execute_sql(source.config['url'], sql)
+            return {'ok': True, 'question': body.question, 'sql': sql, 'explanation': expl, 'columns': cols, 'rows': rows, 'row_count': len(rows)}
+        except Exception as e:
+            err = str(e)[:300]
+            if attempt == 0:
+                sql, expl = generate_sql(_gw, body.question, ctx, error=err)
+                if not sql:
+                    break
+    return {'ok': False, 'question': body.question, 'sql': sql, 'error': err}

@@ -1,4 +1,4 @@
-"""Option B grounded Text-to-SQL: ontology context -> LLM SQL -> read-only execute on source DB."""
+"""Option B grounded Text-to-SQL with rich ontology context (descriptions, sample values, joins) + retry."""
 import json
 import re
 from sqlalchemy import create_engine, select, text
@@ -21,24 +21,45 @@ def _parse(text):
 
 def build_context(db, source):
     schema = (source.config or {}).get('schema', 'public')
+    url = source.config['url']
     tables = db.scalars(select(CatalogTable).where(CatalogTable.source_id == source.id)).all()
+    eng = create_engine(url, connect_args={'options': '-c statement_timeout=8000'})
     tlines = []
     for t in tables:
+        sch = t.schema or schema
         cols = db.scalars(select(CatalogColumn).where(CatalogColumn.table_id == t.id)).all()
-        colstr = ', '.join(f'{c.name} {c.dtype}' for c in cols)
-        tlines.append(f'{schema}.{t.name} ({colstr})')
+        parts = []
+        for c in cols:
+            desc = f' /*{c.description}*/' if c.description else ''
+            samples = ''
+            if 'CHAR' in c.dtype.upper() or 'TEXT' in c.dtype.upper():
+                try:
+                    with eng.connect() as conn:
+                        vals = [r[0] for r in conn.execute(text(f'SELECT DISTINCT "{c.name}" FROM (SELECT "{c.name}" FROM "{sch}"."{t.name}" LIMIT 1000) s WHERE "{c.name}" IS NOT NULL LIMIT 5')).all()]
+                    if vals:
+                        samples = ' e.g.[' + ', '.join(str(v)[:25] for v in vals) + ']'
+                except Exception:
+                    pass
+            parts.append(f'{c.name} {c.dtype}{desc}{samples}')
+        tcomment = f' /*{t.description}*/' if t.description else ''
+        tlines.append(f'{sch}.{t.name}{tcomment}: ' + '; '.join(parts))
+    eng.dispose()
     concepts = db.scalars(select(Concept).where(Concept.domain_id == source.domain_id)).all()
     cids = [c.id for c in concepts]
+    clines = [f'{c.name}({c.display_name}): {c.description}' for c in concepts]
     metrics = db.scalars(select(Metric).where(Metric.concept_id.in_(cids))).all() if cids else []
     mlines = [f'{m.name}: {m.sql_text}' for m in metrics if m.sql_text]
     rels = db.scalars(select(Relationship).where(Relationship.from_concept.in_(cids))).all() if cids else []
     jlines = [json.dumps(r.join_path, ensure_ascii=False) for r in rels if r.join_path]
-    return '\n'.join(tlines), '\n'.join(mlines), '\n'.join(jlines[:20])
+    return '\n'.join(tlines), '\n'.join(mlines), '\n'.join(jlines[:30]), '\n'.join(clines)
 
 
-def generate_sql(gw, question, tables_ctx, metrics_ctx, joins_ctx):
-    sys = '你是 Text-to-SQL 专家。根据本体上下文为问题生成 PostgreSQL 只读 SQL。只输出JSON {"sql":"SELECT...","explanation":"..."}。只用提供的表/列；只读 SELECT；聚合用 SUM/COUNT/AVG；字符串用 ILIKE。'
-    user = f'表与列:\n{tables_ctx}\n\n已审核指标口径:\n{metrics_ctx}\n\n连接关系:\n{joins_ctx}\n\n问题: {question}'
+def generate_sql(gw, question, ctx, error=None):
+    tables_ctx, metrics_ctx, joins_ctx, concepts_ctx = ctx
+    sys = '你是 Text-to-SQL 专家。根据本体上下文为问题生成 PostgreSQL 只读 SQL。只输出JSON {"sql":"SELECT...","explanation":"..."}。规则：只用提供的表/列；只读 SELECT；优先用名称列而非 ID/地理坐标列（必要时 JOIN 取名称）；聚合用 SUM/COUNT/AVG；字符串用 ILIKE；参考样本值理解列含义。'
+    user = f'业务概念:\n{concepts_ctx}\n\n表与列(含描述/样本值):\n{tables_ctx}\n\n已审核指标口径:\n{metrics_ctx}\n\n连接关系(join_path):\n{joins_ctx}\n\n问题: {question}'
+    if error:
+        user += f'\n\n上次 SQL 执行报错，请修正: {error}'
     out = gw.chat([{'role': 'system', 'content': sys}, {'role': 'user', 'content': user}], max_tokens=1024, think=False)
     data = _parse(out) or {}
     return data.get('sql', ''), data.get('explanation', '')

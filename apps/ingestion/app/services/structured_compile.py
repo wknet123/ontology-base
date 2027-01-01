@@ -18,9 +18,9 @@ def ingest_catalog(db, source_id: str, only_tables: list | None = None) -> dict:
     tables = introspect(src.config['url'], schema, only_tables)
     new = 0
     for t in tables:
-        ct = db.scalar(select(CatalogTable).where(CatalogTable.source_id == source_id, CatalogTable.name == t['name']))
+        ct = db.scalar(select(CatalogTable).where(CatalogTable.source_id == source_id, CatalogTable.schema == t['schema'], CatalogTable.name == t['name']))
         if not ct:
-            ct = CatalogTable(source_id=source_id, name=t['name'], description=t['comment'], row_count=t['row_count'])
+            ct = CatalogTable(source_id=source_id, name=t['name'], schema=t['schema'], description=t['comment'], row_count=t['row_count'])
             db.add(ct); db.flush(); new += 1
         else:
             ct.description = t['comment'] or ct.description; ct.row_count = t['row_count']

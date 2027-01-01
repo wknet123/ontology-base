@@ -853,6 +853,9 @@ ontology-base/
 - `POST /api/v1/query {question, source_id}`：本体上下文（catalog 表列 + 指标口径 + join_path）→ LLM grounded Text-to-SQL（think=False）→ 只读校验（仅 SELECT，禁写）→ 查源库（statement_timeout 15s，限 100 行）→ 返回 SQL + rows + explanation。
 - 前端「数据问答」页：选数据库来源 + 问题 → SQL + 结果表。
 - **与 auto-ontology 对照验证**（同库 wideworldimporters，登录其 API 取答案）：客户数 663、订单数 73595、SUM 数量 9310904、AVG 单价 45.20706575285638 —— B 与 auto-ontology **数值精确一致**，SQL 语义等价。
+- **富 grounding 增强**：上下文含列描述 + 样本值（子查询限 1000 行采样防超时）+ 概念描述 + join_path；SQL 执行失败自动重试修正；优先名称列而非 ID/地理坐标列。
+- **多 schema catalog**：CatalogTable.schema 字段，introspect 支持 `*`/逗号列表；wwi 扩展 sales+warehouse（27 表）。
+- **复杂查询对照**：分组计数 B=AO；按城市销售额 B 选对城市列（AO 反而失败）；Top 库存项 B 与 AO **join warehouse.stockitems 取名称、结果完全一致**（207324…）。
 
 ---
 

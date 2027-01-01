@@ -6,9 +6,9 @@ def breq(path, data):
 srcs = json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:3101/api/v1/sources', headers=H)))
 wwi = [s for s in srcs if s['name'] == 'wwi-sales'][0]['id']
 questions = [
-    'How many orders are in the sales.orders table?',
-    'What is the total quantity in sales.orderlines?',
-    'What is the average unit price in sales.orderlines?',
+    'How many orders does each customer have? List customerid and order count, top 5 by count.',
+    'What is the total sales amount (quantity times unitprice) by customer city? Top 5 cities.',
+    'List the top 5 stock items by total quantity ordered.',
 ]
 for q in questions:
     print('==== Q:', q)

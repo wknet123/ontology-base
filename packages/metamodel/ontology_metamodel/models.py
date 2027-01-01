@@ -170,6 +170,7 @@ class CatalogTable(Base, TimestampMixin):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     source_id: Mapped[str] = mapped_column(ForeignKey("source.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(256))
+    schema: Mapped[str] = mapped_column(String(128), default="public")
     description: Mapped[str] = mapped_column(Text, default="")
     row_count: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -235,6 +236,7 @@ def init_schema(engine) -> None:
         f"ALTER TABLE chunk ADD COLUMN IF NOT EXISTS embedding halfvec({EMBED_DIM})",
         f"ALTER TABLE instance ADD COLUMN IF NOT EXISTS embedding halfvec({EMBED_DIM})",
         "ALTER TABLE document ADD COLUMN IF NOT EXISTS external_id VARCHAR(256)",
+        "ALTER TABLE catalog_table ADD COLUMN IF NOT EXISTS schema VARCHAR(128) DEFAULT 'public'",
         "CREATE INDEX IF NOT EXISTS ix_document_external_id ON document (external_id)",
         "CREATE INDEX IF NOT EXISTS ix_concept_embedding ON concept USING hnsw (embedding halfvec_cosine_ops)",
         "CREATE INDEX IF NOT EXISTS ix_chunk_embedding ON chunk USING hnsw (embedding halfvec_cosine_ops)",
