@@ -24,6 +24,9 @@ class SourceRead(SourceCreate):
     model_config = ConfigDict(from_attributes=True)
     id: str
     status: str
+    ingested: bool = False
+    documents: int = 0
+    catalog_tables: int = 0
 
 
 class ConceptCreate(BaseModel):

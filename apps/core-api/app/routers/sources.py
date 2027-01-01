@@ -25,7 +25,16 @@ def list_kinds():
 
 @router.get('', response_model=list[SourceRead])
 def list_sources(db: Session = Depends(get_db)):
-    return db.scalars(select(Source).order_by(Source.name)).all()
+    from sqlalchemy import func
+    from ontology_metamodel import Document, CatalogTable
+    rows = db.scalars(select(Source).order_by(Source.name)).all()
+    doc_counts = {sid: n for sid, n in db.execute(select(Document.source_id, func.count()).group_by(Document.source_id)).all()}
+    cat_counts = {sid: n for sid, n in db.execute(select(CatalogTable.source_id, func.count()).group_by(CatalogTable.source_id)).all()}
+    out = []
+    for s in rows:
+        d = doc_counts.get(s.id, 0); c = cat_counts.get(s.id, 0)
+        out.append({**SourceRead.model_validate(s).model_dump(), 'ingested': (d + c) > 0, 'documents': d, 'catalog_tables': c})
+    return out
 
 
 @router.post('', response_model=SourceRead, status_code=201)
