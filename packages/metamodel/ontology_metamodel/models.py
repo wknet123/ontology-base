@@ -129,6 +129,7 @@ class Document(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(512), default="")
     raw_uri: Mapped[str] = mapped_column(String(1024), default="")
     hash: Mapped[str] = mapped_column(String(128), default="")
+    external_id: Mapped[str | None] = mapped_column(String(256), nullable=True, index=True)
     parsed: Mapped[dict] = mapped_column(JSONB, default=dict)
 
 
@@ -233,6 +234,8 @@ def init_schema(engine) -> None:
         f"ALTER TABLE concept ADD COLUMN IF NOT EXISTS embedding halfvec({EMBED_DIM})",
         f"ALTER TABLE chunk ADD COLUMN IF NOT EXISTS embedding halfvec({EMBED_DIM})",
         f"ALTER TABLE instance ADD COLUMN IF NOT EXISTS embedding halfvec({EMBED_DIM})",
+        "ALTER TABLE document ADD COLUMN IF NOT EXISTS external_id VARCHAR(256)",
+        "CREATE INDEX IF NOT EXISTS ix_document_external_id ON document (external_id)",
         "CREATE INDEX IF NOT EXISTS ix_concept_embedding ON concept USING hnsw (embedding halfvec_cosine_ops)",
         "CREATE INDEX IF NOT EXISTS ix_chunk_embedding ON chunk USING hnsw (embedding halfvec_cosine_ops)",
         "CREATE INDEX IF NOT EXISTS ix_instance_embedding ON instance USING hnsw (embedding halfvec_cosine_ops)",

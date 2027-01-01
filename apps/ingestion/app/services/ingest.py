@@ -6,13 +6,24 @@ from .extract import extract_document
 from . import storage
 
 
-def ingest_bytes(db, gw, source, filename: str, content: bytes, lo) -> tuple[str, dict]:
+def remove_document(db, doc_id: str) -> None:
+    from ontology_metamodel import cleanup_document
+    d = db.get(Document, doc_id)
+    if not d:
+        return
+    cleanup_document(db, doc_id)
+    if d.raw_uri:
+        storage.delete_object(storage.key_from_uri(d.raw_uri))
+    db.delete(d); db.flush()
+
+
+def ingest_bytes(db, gw, source, filename: str, content: bytes, lo, external_id: str | None = None) -> tuple[str, dict]:
     blocks = parse_file(filename, content)
     drafts = chunk_blocks(blocks)
     if not drafts:
         raise ValueError('no text parsed from file')
     doc = Document(source_id=source.id, title=filename, raw_uri='',
-                   hash=hashlib.sha256(content).hexdigest(), parsed={'blocks': len(blocks)})
+                   hash=hashlib.sha256(content).hexdigest(), external_id=external_id, parsed={'blocks': len(blocks)})
     db.add(doc); db.flush()
     try:
         dom = db.get(Domain, source.domain_id) if source.domain_id else None
