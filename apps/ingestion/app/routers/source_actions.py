@@ -48,6 +48,8 @@ def run_source(source_id: str, db: Session = Depends(get_db)):
     s = db.get(Source, source_id)
     if not s:
         raise HTTPException(404, 'source not found')
+    s.status = 'active'
+    db.flush()
     try:
         if s.kind == 'database':
             if not (s.config or {}).get('url'):

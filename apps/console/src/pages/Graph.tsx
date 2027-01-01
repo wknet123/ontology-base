@@ -19,8 +19,8 @@ export default function Graph() {
     api.graph(domainId || undefined, align).then((data: any) => {
       if (destroyed || !ref.current) return
       setStats({ nodes: data.nodes.length, edges: data.edges.length })
-      const nodes = data.nodes.map((n: any) => ({ id: n.id, label: n.label, size: 24 + Math.min(n.instances, 8) * 3, style: { fill: COLORS[n.domain] || '#64748b', stroke: n.cert_state === 'certified' ? '#22c55e' : '#1e293b', lineWidth: n.cert_state === 'certified' ? 3 : 1 } }))
-      const edges = data.edges.map((e: any) => ({ source: e.source, target: e.target, style: e.type === 'alignment' ? { stroke: '#f59e0b', lineDash: [4, 4], endArrow: true } : { stroke: '#475569', endArrow: true } }))
+      const nodes = data.nodes.map((n: any) => ({ id: n.id, label: n.label, size: 24 + Math.min(n.instances, 8) * 3, style: { fill: COLORS[n.domain] || '#64748b', stroke: n.cert_state === 'certified' ? '#22c55e' : '#1e293b', lineWidth: n.cert_state === 'certified' ? 3 : 1, opacity: n.disconnected ? 0.3 : 1 } }))
+      const edges = data.edges.map((e: any) => ({ source: e.source, target: e.target, style: { ...(e.type === 'alignment' ? { stroke: '#f59e0b', lineDash: [4, 4], endArrow: true } : { stroke: '#475569', endArrow: true }), opacity: e.disconnected ? 0.25 : 1 } }))
       if (graphRef.current) { graphRef.current.destroy(); graphRef.current = null }
       const g = new G6.Graph({ container: ref.current, width: ref.current.clientWidth, height: 560, modes: { default: ['drag-canvas', 'zoom-canvas', 'drag-node'] }, layout: { type: 'gForce', preventOverlap: true, nodeStrength: 600, edgeStrength: 150 }, defaultNode: { size: 26, labelCfg: { position: 'bottom', style: { fill: '#e2e8f0', fontSize: 11 } } }, defaultEdge: { style: { stroke: '#475569', endArrow: true } } })
       g.data({ nodes, edges }); g.render()

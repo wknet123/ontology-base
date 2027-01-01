@@ -19,6 +19,7 @@ export const api = {
   createSource: (b: any) => req('/api/v1/sources', { method: 'POST', body: JSON.stringify(b) }),
   updateSource: (id: string, b: any) => req(`/api/v1/sources/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
   deleteSource: (id: string, force = false) => req(`/api/v1/sources/${id}?force=${force}`, { method: 'DELETE' }),
+  disconnectSource: (id: string) => req(`/api/v1/sources/${id}/disconnect`, { method: 'POST' }),
   sourceReferences: (id: string) => req(`/api/v1/sources/${id}/references`),
   deleteConcept: (id: string, force = false) => req(`/api/v1/concepts/${id}?force=${force}`, { method: 'DELETE' }),
   conceptReferences: (id: string) => req(`/api/v1/concepts/${id}/references`),

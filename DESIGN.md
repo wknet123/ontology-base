@@ -822,6 +822,17 @@ ontology-base/
 
 ---
 
+## 23. 接入 ↔ 断开（软断开，已实现）
+
+- **断开**（`POST /sources/{id}/disconnect`）：来源 `status=disconnected`，**保留本体**（区别于删除的硬清理），返回受影响统计（概念/关系/实例/文档）。
+- **本体更新**：`disconnected_sets` 经「概念映射 + 文档证据」两条链计算受影响的断开概念/实例/文档集合。
+- **检索影响**：`SearchRequest.include_disconnected`（默认 true）；命中 `extra.disconnected` 标记（前端标红+降透明）；false 时排除断开来源内容。
+- **图谱影响**：断开概念节点与相关边置灰（opacity）。
+- **重连**：接入（run）置 `status=active` 恢复；按钮据状态显示 接入/重新接入/断开。
+- 实测：demo-erp-db 断开 → 7 概念 6 关系受影响、检索 true 7 条标红 / false 0 条、图谱 7 节点 10 边置灰；重连 → active。
+
+---
+
 ## 附：参考
 
 - NVIDIA Auto Ontology：<https://github.com/NVIDIA/auto-ontology>（README 与 docs/architecture.md，Apache-2.0）

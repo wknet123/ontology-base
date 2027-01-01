@@ -55,6 +55,7 @@ class SearchRequest(BaseModel):
     layers: list[str] = []
     rerank: bool = True
     pipeline: str = 'hybrid'  # keyword / vector / hybrid
+    include_disconnected: bool = True
 
 
 class SearchHit(BaseModel):

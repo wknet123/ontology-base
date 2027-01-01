@@ -4,8 +4,8 @@ import { Input, Select, Radio, Card, Tag, Collapse, Typography, Empty, Space, Sw
 import { api } from '../api'
 const { Title } = Typography
 function Hit({ h }: any) {
-  return (<Card size='small' style={{ marginBottom: 8 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span><Tag color='blue'>[{h.extra?.index}]</Tag><b>{h.title || h.name}</b> <Tag>{h.type}</Tag></span><span style={{ fontSize: 12, color: '#94a3b8' }}>{h.domain_name} · {h.score.toFixed(3)}</span></div>
+  return (<Card size='small' style={{ marginBottom: 8, opacity: h.extra?.disconnected ? 0.7 : 1 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span><Tag color='blue'>[{h.extra?.index}]</Tag><b>{h.title || h.name}</b> <Tag>{h.type}</Tag>{h.extra?.disconnected && <Tag color='red'>已断开</Tag>}</span><span style={{ fontSize: 12, color: '#94a3b8' }}>{h.domain_name} · {h.score.toFixed(3)}</span></div>
     <div className='kb-content' style={{ fontSize: 13, marginTop: 4 }} dangerouslySetInnerHTML={{ __html: h.highlighted || h.content || h.description }} />
     <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{h.citation}{h.location ? ' · ' + h.location : ''}{h.source_name ? ' · 来源:' + h.source_name : ''}</div>
     {h.attributes?.length ? <div style={{ marginTop: 8 }}><Space wrap size={4}>{h.attributes.slice(0, 8).map((a: any, i: number) => <Tag key={i}>{a.name}: {String(a.value).slice(0, 30)}</Tag>)}</Space></div> : null}
@@ -22,18 +22,19 @@ export default function Search() {
   const [sourceId, setSourceId] = useState('')
   const [res, setRes] = useState<any>(null)
   const [grouped, setGrouped] = useState(true)
-  const doSearch = async (qq: string, m: string, src: string, dom: string) => {
+  const [includeDisc, setIncludeDisc] = useState(true)
+  const doSearch = async (qq: string, m: string, src: string, dom: string, inc: boolean) => {
     const scoped = (m === 'source' && src) || (m === 'domain' && dom)
     if (!qq && !scoped) return
-    try { setRes(await api.search({ query: qq, mode: m, domains: m === 'domain' && dom ? [dom] : [], sources: m === 'source' && src ? [src] : [], top_k: qq ? 10 : 50, pipeline: qq ? 'hybrid' : 'keyword' })) } catch (e) { }
+    try { setRes(await api.search({ query: qq, mode: m, domains: m === 'domain' && dom ? [dom] : [], sources: m === 'source' && src ? [src] : [], top_k: qq ? 10 : 50, pipeline: qq ? 'hybrid' : 'keyword', include_disconnected: inc })) } catch (e) { }
   }
   useEffect(() => { api.domains().then(setDomains); api.sources().then(setSources) }, [])
   useEffect(() => {
     const src = params.get('source') || ''; const dom = params.get('domain') || ''; const q = params.get('q') || ''
-    if (src) { setMode('source'); setSourceId(src); setQuery(q); doSearch(q, 'source', src, '') }
-    else if (dom) { setMode('domain'); setDomainId(dom); setQuery(q); doSearch(q, 'domain', '', dom) }
+    if (src) { setMode('source'); setSourceId(src); setQuery(q); doSearch(q, 'source', src, '', true) }
+    else if (dom) { setMode('domain'); setDomainId(dom); setQuery(q); doSearch(q, 'domain', '', dom, true) }
   }, [])
-  const run = (q?: string) => doSearch((q ?? query).trim(), mode, sourceId, domainId)
+  const run = (q?: string) => doSearch((q ?? query).trim(), mode, sourceId, domainId, includeDisc)
   const srcName = sources.find(s => s.id === sourceId)?.name
   const domName = domains.find(d => d.id === domainId)?.display_name
   return (<div>
@@ -47,7 +48,10 @@ export default function Search() {
       {mode === 'source' && <Select placeholder='选择来源' style={{ width: 180 }} value={sourceId || undefined} onChange={v => setSourceId(v || '')} options={sources.map(s => ({ value: s.id, label: s.name }))} />}
     </Space>
     {res && <div>
-      <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>模式：{res.mode} · 命中 {res.hits.length}{res.expanded_terms?.length ? ` · 跨域展开：${res.expanded_terms.join('、')}` : ''} <Switch size='small' checked={grouped} onChange={setGrouped} style={{ marginLeft: 8 }} /> 按来源分组</div>
+      <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>模式：{res.mode} · 命中 {res.hits.length}{res.expanded_terms?.length ? ` · 跨域展开：${res.expanded_terms.join('、')}` : ''}
+        <Switch size='small' checked={grouped} onChange={setGrouped} style={{ marginLeft: 8 }} /> 按来源分组
+        <Switch size='small' checked={includeDisc} onChange={v => { setIncludeDisc(v); doSearch(query.trim(), mode, sourceId, domainId, v) }} style={{ marginLeft: 8 }} /> 含断开来源
+      </div>
       {grouped ? res.groups.map((g: any) => <div key={g.source} style={{ marginBottom: 16 }}><div style={{ fontWeight: 600, marginBottom: 8 }}>📄 {g.source}{g.source_kind ? ` (${g.source_kind})` : ''} · {g.hits.length} 条</div>{g.hits.map((h: any) => <Hit key={h.id} h={h} />)}</div>) : res.hits.map((h: any) => <Hit key={h.id} h={h} />)}
       {!res.hits.length && <Empty description='无命中' />}
     </div>}

@@ -7,6 +7,7 @@ from ..db import get_db
 from ..auth import require_token
 from ..schemas import SourceCreate, SourceRead
 from ..services.references import source_refs
+from ..services.disconnect import disconnect_source
 
 router = APIRouter(prefix='/api/v1/sources', tags=['sources'], dependencies=[Depends(require_token)])
 
@@ -77,6 +78,14 @@ def source_references(source_id: str, db: Session = Depends(get_db)):
     if not db.get(Source, source_id):
         raise HTTPException(404, 'source not found')
     return source_refs(db, source_id)
+
+
+@router.post('/{source_id}/disconnect')
+def disconnect(source_id: str, db: Session = Depends(get_db)):
+    r = disconnect_source(db, source_id)
+    if r is None:
+        raise HTTPException(404, 'source not found')
+    return r
 
 
 @router.delete('/{source_id}')

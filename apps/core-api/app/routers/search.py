@@ -13,6 +13,7 @@ from model_gateway import ModelGateway
 from ..db import get_db
 from ..auth import require_token
 from ..schemas import SearchRequest, SearchResponse, SearchHit
+from ..services.disconnect import disconnected_sets
 
 router = APIRouter(prefix='/api/v1/search', tags=['search'], dependencies=[Depends(require_token)])
 _gw = ModelGateway()
@@ -241,6 +242,17 @@ def search(body: SearchRequest, db: Session = Depends(get_db)):
                                   score=sc, title=title, content=content, highlighted=_highlight(content, q),
                                   source_name=sname, source_kind=skind, location=location,
                                   citation=f'{title} · {location}', extra={'document_id': o.document_id, 'page': o.page}))
+    disc_sources, disc_concepts, disc_insts, disc_docs = disconnected_sets(db)
+    for h in hits:
+        if h.type == 'concept':
+            d = h.id in disc_concepts
+        elif h.type == 'instance':
+            d = h.id in disc_insts or (h.extra.get('concept_id') in disc_concepts)
+        else:
+            d = h.extra.get('document_id') in disc_docs
+        h.extra['disconnected'] = d
+    if not body.include_disconnected:
+        hits = [h for h in hits if not h.extra.get('disconnected')]
     groups: dict = {}
     for i, h in enumerate(hits, 1):
         h.extra['index'] = i
