@@ -857,6 +857,7 @@ ontology-base/
 - **多 schema catalog**：CatalogTable.schema 字段，introspect 支持 `*`/逗号列表；wwi 扩展 sales+warehouse（27 表）。
 - **复杂查询对照**：分组计数 B=AO；按城市销售额 B 选对城市列（AO 反而失败）；Top 库存项 B 与 AO **join warehouse.stockitems 取名称、结果完全一致**（207324…）。
 - **多跳连接+过滤**：「USB food flash drive - sushi roll 在 Pennsylvania 2015 年 6 月的收入」需 orderlines→orders→customers→application.cities→stateprovinces 多跳 join + 州名/日期过滤。catalog 扩 application schema + revenue 口径约定（orderlines quantity×unitprice + orderdate）后，B 返回 **512**，与 auto-ontology/ground-truth 一致。
+- **相对日期+发货语义**：「上周发货订单数」AO 用 pickingcompletedwhen（拣货完成≈发货）并锚定数据最大日期（历史数据非 CURRENT_DATE）得 434；B 原用 orderdate+CURRENT_DATE 得 0。grounding 增约定（相对时间锚定 MAX(col)、shipped 用 pickingcompletedwhen）后 B 返回 **434** 与 AO 一致。
 
 ---
 
