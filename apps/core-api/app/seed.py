@@ -65,7 +65,7 @@ def seed() -> dict:
 
     src = db.scalar(select(Source).where(Source.name == 'demo-erp'))
     if not src:
-        src = Source(kind='database', domain_id=fin.id, name='demo-erp', config={'engine': 'postgresql', 'note': '演示来源'})
+        src = Source(kind='database', domain_id=fin.id, name='demo-erp', config={'url': 'postgresql+psycopg://ontology:ontology-dev-pw@postgres:5432/demo_erp', 'schema': 'public', 'note': '演示来源'})
         db.add(src); db.flush()
     if not db.scalar(select(Mapping).where(Mapping.subject_type == 'concept', Mapping.subject_id == contract.id, Mapping.source_id == src.id)):
         db.add(Mapping(subject_type='concept', subject_id=contract.id, source_id=src.id, locator={'table': 'contracts'}))
