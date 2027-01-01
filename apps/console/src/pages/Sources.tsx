@@ -5,6 +5,8 @@ import FeishuPanel from '../components/sources/FeishuPanel'
 import UploadPanel from '../components/sources/UploadPanel'
 import SourceTable from '../components/sources/SourceTable'
 import EditModal from '../components/sources/EditModal'
+import DatabaseBrowser from '../components/sources/DatabaseBrowser'
+import FeishuBrowser from '../components/sources/FeishuBrowser'
 const TABS = [
   { kind: 'database', label: '业务数据库' },
   { kind: 'feishu_drive', label: '飞书网盘' },
@@ -18,6 +20,7 @@ export default function Sources() {
   const [action, setAction] = useState<{ msg: string; ok: boolean | null }>({ msg: '', ok: null })
   const [busy, setBusy] = useState<string | null>(null)
   const [editing, setEditing] = useState<any>(null)
+  const [browsing, setBrowsing] = useState<any>(null)
   const load = () => { api.sources().then(setSources); api.domains().then(setDomains) }
   useEffect(load, [])
   const notify = setAction
@@ -42,8 +45,10 @@ export default function Sources() {
     {action.msg && <div className={`rounded-lg border p-3 text-xs whitespace-pre-wrap break-all ${actCls}`}>{action.ok === true ? '✓ ' : action.ok === false ? '✗ ' : '⏳ '}{action.msg}</div>}
     <div className='rounded-lg border border-slate-800 bg-slate-900 p-4'>
       <div className='text-sm font-medium mb-2'>{TABS.find(t => t.kind === active)?.label} · 来源列表</div>
-      <SourceTable sources={filtered} kind={active} busy={busy} onTest={onTest} onRun={onRun} onEdit={setEditing} onDelete={onDelete} />
+      <SourceTable sources={filtered} kind={active} busy={busy} onTest={onTest} onRun={onRun} onEdit={setEditing} onDelete={onDelete} onBrowse={(s: any) => setBrowsing({ source: s, kind: active })} />
     </div>
     {editing && <EditModal source={editing} domains={domains} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); notify({ ok: true, msg: '已保存修改' }) }} />}
+    {browsing?.kind === 'database' && <DatabaseBrowser source={browsing.source} onClose={() => setBrowsing(null)} notify={notify} />}
+    {browsing?.kind === 'feishu_drive' && <FeishuBrowser source={browsing.source} onClose={() => setBrowsing(null)} notify={notify} />}
   </div>)
 }

@@ -27,6 +27,15 @@ def get_document(doc_id: str, db: Session = Depends(get_db)):
                         'text': c.text[:500], 'has_embedding': c.embedding is not None} for c in chunks]}
 
 
+@router.delete('/{doc_id}')
+def delete_document(doc_id: str, db: Session = Depends(get_db)):
+    d = db.get(Document, doc_id)
+    if not d:
+        raise HTTPException(404, 'document not found')
+    db.delete(d); db.commit()
+    return {'deleted': doc_id}
+
+
 @router.post('/{doc_id}/extract')
 def re_extract(doc_id: str, db: Session = Depends(get_db)):
     d = db.get(Document, doc_id)

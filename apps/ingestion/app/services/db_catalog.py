@@ -2,11 +2,14 @@
 from sqlalchemy import create_engine, inspect, text
 
 
-def introspect(url: str, schema: str = 'public') -> list[dict]:
+def introspect(url: str, schema: str = 'public', only_tables: list | None = None) -> list[dict]:
     eng = create_engine(url)
     insp = inspect(eng)
     out = []
-    for tname in insp.get_table_names(schema=schema):
+    names = insp.get_table_names(schema=schema)
+    if only_tables:
+        names = [n for n in names if n in only_tables]
+    for tname in names:
         cols = insp.get_columns(tname, schema=schema)
         pk = insp.get_pk_constraint(tname, schema=schema)
         fks = insp.get_foreign_keys(tname, schema=schema)

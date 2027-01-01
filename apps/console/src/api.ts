@@ -27,6 +27,15 @@ export const api = {
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
     return res.json()
   },
+  dbSchemas: (id: string) => req(`/api/v1/database/schemas?source_id=${id}`),
+  dbTables: (id: string, schema: string) => req(`/api/v1/database/tables?source_id=${id}&schema=${schema}`),
+  dbColumns: (id: string, schema: string, table: string) => req(`/api/v1/database/columns?source_id=${id}&schema=${schema}&table=${table}`),
+  dbRows: (id: string, schema: string, table: string, limit = 20) => req(`/api/v1/database/rows?source_id=${id}&schema=${schema}&table=${table}&limit=${limit}`),
+  dbIngestSelect: (b: any) => req('/api/v1/database/ingest-select', { method: 'POST', body: JSON.stringify(b) }),
+  feishuRoot: (id: string) => req(`/api/v1/feishu/root?source_id=${id}`),
+  feishuTree: (id: string, folder: string) => req(`/api/v1/feishu/tree?source_id=${id}&folder_token=${folder}`),
+  feishuPreview: (id: string, token: string, type: string) => req(`/api/v1/feishu/preview?source_id=${id}&token=${token}&type=${type}`),
+  deleteDocument: (id: string) => req(`/api/v1/documents/${id}`, { method: 'DELETE' }),
   search: (b: any) => req('/api/v1/search', { method: 'POST', body: JSON.stringify(b) }),
   graph: (domainId?: string, align = true) => req('/api/v1/graph?include_alignments=' + align + (domainId ? '&domain_id=' + domainId : '')),
   reviewQueue: () => req('/api/v1/review-queue'),

@@ -12,10 +12,10 @@ FK_SYS = '你是数据建模专家。判断某列是否引用另一表的主键�
 METRIC_SYS = '你是数据分析专家。根据SQL命名业务指标并关联术语。只输出JSON。'
 
 
-def ingest_catalog(db, source_id: str) -> dict:
+def ingest_catalog(db, source_id: str, only_tables: list | None = None) -> dict:
     src = db.get(Source, source_id)
     schema = src.config.get('schema', 'public')
-    tables = introspect(src.config['url'], schema)
+    tables = introspect(src.config['url'], schema, only_tables)
     new = 0
     for t in tables:
         ct = db.scalar(select(CatalogTable).where(CatalogTable.source_id == source_id, CatalogTable.name == t['name']))
@@ -108,12 +108,12 @@ def infer_semantic_fks(db, gw, src, tables, table_concept, schema='public'):
     return {'relationships': rel_count, 'inferred': inferred}
 
 
-def compile_source(db, gw, source_id: str) -> dict:
+def compile_source(db, gw, source_id: str, only_tables: list | None = None) -> dict:
     src = db.get(Source, source_id)
     domain_id = src.domain_id
     schema = src.config.get('schema', 'public')
-    tables = introspect(src.config['url'], schema)
-    ingest_catalog(db, source_id)
+    tables = introspect(src.config['url'], schema, only_tables)
+    ingest_catalog(db, source_id, only_tables)
     families = detect_families(tables)
     family_of = {n: fam for fam in families for n in fam}
     table_concept: dict = {}

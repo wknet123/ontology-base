@@ -56,6 +56,10 @@ class FeishuClient:
                 break
         return items
 
+    def root_folder(self) -> str:
+        d = self._get('/drive/explorer/v2/root_folder/meta')
+        return d.get('token', '')
+
     def docx_raw(self, document_id: str) -> str:
         d = self._get(f'/docx/v1/documents/{document_id}/raw_content')
         return d.get('content', '')
