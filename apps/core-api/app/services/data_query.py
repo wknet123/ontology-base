@@ -63,7 +63,7 @@ def build_context(db, source):
 
 def generate_sql(gw, question, ctx, error=None):
     tables_ctx, metrics_ctx, joins_ctx, concepts_ctx = ctx
-    sys = '你是 Text-to-SQL 专家。根据本体上下文为问题生成 PostgreSQL 只读 SQL。只输出JSON {"sql":"SELECT...","explanation":"..."}。规则：只用提供的表/列；只读 SELECT；优先用名称列而非 ID/地理坐标列（必要时 JOIN 取名称）；聚合用 SUM/COUNT/AVG；字符串用 ILIKE；参考样本值理解列含义。'
+    sys = '你是 Text-to-SQL 专家。根据本体上下文为问题生成 PostgreSQL 只读 SQL。只输出JSON {"sql":"SELECT...","explanation":"..."}。规则：只用提供的表/列；只读 SELECT；优先用名称列而非 ID/地理坐标列（必要时 JOIN 取名称，如州名经 cities→stateprovinces）；聚合用 SUM/COUNT/AVG；字符串用 ILIKE；参考样本值理解列含义。销售额/revenue 默认用订单明细 orderlines 的 quantity*unitprice 与订单 orders.orderdate；仅当明确问发票时才用 invoicelines/invoices。州/省名用 stateprovinces.stateprovincename，城市名用 cities 或 customers 地址列，不要用地理坐标 deliverylocation。'
     user = f'业务概念:\n{concepts_ctx}\n\n表与列(含描述/样本值):\n{tables_ctx}\n\n已审核指标口径:\n{metrics_ctx}\n\n连接关系(join_path):\n{joins_ctx}\n\n问题: {question}'
     if error:
         user += f'\n\n上次 SQL 执行报错，请修正: {error}'
