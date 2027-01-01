@@ -5,6 +5,7 @@ import EditModal from '../components/sources/EditModal'
 import CreateModal from '../components/sources/CreateModal'
 import DatabaseBrowser from '../components/sources/DatabaseBrowser'
 import FeishuBrowser from '../components/sources/FeishuBrowser'
+import DocumentBrowser from '../components/sources/DocumentBrowser'
 const TABS = [{ kind: 'all', label: '全部' }, { kind: 'database', label: '业务数据库' }, { kind: 'feishu_drive', label: '飞书网盘' }, { kind: 'upload', label: '文档上传' }, { kind: 'api', label: 'API 接入' }]
 export default function Sources() {
   const [active, setActive] = useState('all')
@@ -15,6 +16,7 @@ export default function Sources() {
   const [busy, setBusy] = useState<string | null>(null)
   const [editing, setEditing] = useState<any>(null)
   const [browsing, setBrowsing] = useState<any>(null)
+  const [docsView, setDocsView] = useState<any>(null)
   const [creating, setCreating] = useState(false)
   const load = () => { api.sources().then(setSources); api.domains().then(setDomains) }
   useEffect(load, [])
@@ -43,11 +45,12 @@ export default function Sources() {
     <div className='rounded-lg border border-slate-800 bg-slate-900 p-4'>
       <div className='text-sm font-medium mb-2'>{TABS.find(t => t.kind === active)?.label} · 来源列表（{filtered.length}）</div>
       {active === 'api' ? <div className='text-sm text-slate-400 py-3'>API 接入连接器待实现（REST 拉取 / Webhook 推送）。</div> :
-        <SourceTable sources={filtered} kind={active} busy={busy} onRun={onRun} onEdit={setEditing} onDelete={onDelete} onBrowse={(s: any) => setBrowsing({ source: s, kind: s.kind })} />}
+        <SourceTable sources={filtered} kind={active} busy={busy} onRun={onRun} onEdit={setEditing} onDelete={onDelete} onBrowse={(s: any) => setBrowsing({ source: s, kind: s.kind })} onDocs={setDocsView} />}
     </div>
     {creating && <CreateModal domains={domains} notify={notify} reload={load} initialKind={active} onClose={() => setCreating(false)} />}
     {editing && <EditModal source={editing} domains={domains} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); notify({ ok: true, msg: '已保存修改' }) }} />}
     {browsing?.kind === 'database' && <DatabaseBrowser source={browsing.source} onClose={() => setBrowsing(null)} notify={notify} />}
     {browsing?.kind === 'feishu_drive' && <FeishuBrowser source={browsing.source} onClose={() => setBrowsing(null)} notify={notify} />}
+    {docsView && <DocumentBrowser source={docsView} onClose={() => setDocsView(null)} />}
   </div>)
 }

@@ -11,9 +11,17 @@ router = APIRouter(prefix='/api/v1/documents', tags=['documents'])
 
 
 @router.get('')
-def list_documents(db: Session = Depends(get_db)):
-    rows = db.scalars(select(Document).order_by(Document.created_at.desc()).limit(100)).all()
-    return [{'id': d.id, 'title': d.title, 'source_id': d.source_id, 'hash': d.hash} for d in rows]
+def list_documents(source_id: str | None = None, db: Session = Depends(get_db)):
+    from sqlalchemy import func
+    stmt = select(Document)
+    if source_id:
+        stmt = stmt.where(Document.source_id == source_id)
+    rows = db.scalars(stmt.order_by(Document.created_at.desc()).limit(200)).all()
+    out = []
+    for d in rows:
+        cc = db.scalar(select(func.count()).select_from(Chunk).where(Chunk.document_id == d.id)) or 0
+        out.append({'id': d.id, 'title': d.title, 'source_id': d.source_id, 'hash': d.hash, 'chunks': cc})
+    return out
 
 
 @router.get('/{doc_id}')
@@ -24,7 +32,22 @@ def get_document(doc_id: str, db: Session = Depends(get_db)):
     chunks = db.scalars(select(Chunk).where(Chunk.document_id == doc_id).order_by(Chunk.seq)).all()
     return {'document': {'id': d.id, 'title': d.title, 'source_id': d.source_id},
             'chunks': [{'seq': c.seq, 'heading_path': c.heading_path, 'page': c.page,
-                        'text': c.text[:500], 'has_embedding': c.embedding is not None} for c in chunks]}
+                        'text': c.text, 'has_embedding': c.embedding is not None} for c in chunks]}
+
+
+@router.get('/{doc_id}/instances')
+def document_instances(doc_id: str, db: Session = Depends(get_db)):
+    from ontology_metamodel import Evidence, Instance, Concept
+    if not db.get(Document, doc_id):
+        raise HTTPException(404, 'document not found')
+    chids = select(Chunk.id).where(Chunk.document_id == doc_id)
+    iids = select(Evidence.instance_id).where(Evidence.chunk_id.in_(chids))
+    insts = db.scalars(select(Instance).where(Instance.id.in_(iids))).all()
+    out = []
+    for i in insts:
+        c = db.get(Concept, i.concept_id)
+        out.append({'id': i.id, 'natural_key': i.natural_key, 'concept': c.name if c else None, 'attrs': i.attrs, 'confidence': i.confidence})
+    return out
 
 
 @router.get('/{doc_id}/references')

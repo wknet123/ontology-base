@@ -23,6 +23,9 @@ export const api = {
   deleteConcept: (id: string, force = false) => req(`/api/v1/concepts/${id}?force=${force}`, { method: 'DELETE' }),
   conceptReferences: (id: string) => req(`/api/v1/concepts/${id}/references`),
   documentReferences: (id: string) => req(`/api/v1/documents/${id}/references`),
+  documents: (sourceId?: string) => req('/api/v1/documents' + (sourceId ? `?source_id=${sourceId}` : '')),
+  documentDetail: (id: string) => req(`/api/v1/documents/${id}`),
+  documentInstances: (id: string) => req(`/api/v1/documents/${id}/instances`),
   testSource: (id: string) => req(`/api/v1/sources/${id}/test`, { method: 'POST' }),
   runSource: (id: string) => req(`/api/v1/sources/${id}/run`, { method: 'POST' }),
   upload: async (file: File, domainId: string, lo?: string, sourceName = 'upload') => {
