@@ -19,6 +19,14 @@ export const api = {
   createSource: (b: any) => req('/api/v1/sources', { method: 'POST', body: JSON.stringify(b) }),
   updateSource: (id: string, b: any) => req(`/api/v1/sources/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
   deleteSource: (id: string) => req(`/api/v1/sources/${id}`, { method: 'DELETE' }),
+  testSource: (id: string) => req(`/api/v1/sources/${id}/test`, { method: 'POST' }),
+  runSource: (id: string) => req(`/api/v1/sources/${id}/run`, { method: 'POST' }),
+  upload: async (file: File, domainId: string, lo?: string, sourceName = 'upload') => {
+    const fd = new FormData(); fd.append('file', file); fd.append('domain_id', domainId); fd.append('source_name', sourceName); if (lo) fd.append('light_ontology', lo)
+    const res = await fetch('/api/v1/upload', { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd })
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
+    return res.json()
+  },
   search: (b: any) => req('/api/v1/search', { method: 'POST', body: JSON.stringify(b) }),
   graph: (domainId?: string, align = true) => req('/api/v1/graph?include_alignments=' + align + (domainId ? '&domain_id=' + domainId : '')),
   reviewQueue: () => req('/api/v1/review-queue'),

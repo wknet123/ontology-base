@@ -3,10 +3,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ontology_metamodel import IngestJob
 from .db import get_db
-from .routers import upload, documents, instances, light_ontologies, feishu, database
+from .routers import upload, documents, instances, light_ontologies, feishu, database, source_actions
 
 app = FastAPI(title='Ontology Base Ingestion', version='0.1.0')
-for r in (upload, documents, instances, light_ontologies, feishu, database):
+for r in (upload, documents, instances, light_ontologies, feishu, database, source_actions):
     app.include_router(r.router)
 
 CONNECTORS = [
