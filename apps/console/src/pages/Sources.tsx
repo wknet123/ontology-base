@@ -43,7 +43,7 @@ export default function Sources() {
     <div className='rounded-lg border border-slate-800 bg-slate-900 p-4'>
       <div className='text-sm font-medium mb-2'>{TABS.find(t => t.kind === active)?.label} · 来源列表（{filtered.length}）</div>
       {active === 'api' ? <div className='text-sm text-slate-400 py-3'>API 接入连接器待实现（REST 拉取 / Webhook 推送）。</div> :
-        <SourceTable sources={filtered} kind={active} busy={busy} onTest={onTest} onRun={onRun} onEdit={setEditing} onDelete={onDelete} onBrowse={(s: any) => setBrowsing({ source: s, kind: s.kind })} />}
+        <SourceTable sources={filtered} kind={active} busy={busy} onRun={onRun} onEdit={setEditing} onDelete={onDelete} onBrowse={(s: any) => setBrowsing({ source: s, kind: s.kind })} />}
     </div>
     {creating && <CreateModal domains={domains} notify={notify} reload={load} initialKind={active} onClose={() => setCreating(false)} />}
     {editing && <EditModal source={editing} domains={domains} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); notify({ ok: true, msg: '已保存修改' }) }} />}

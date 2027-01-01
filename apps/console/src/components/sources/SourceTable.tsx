@@ -1,4 +1,6 @@
-export default function SourceTable({ sources, kind, busy, onTest, onRun, onEdit, onDelete, onBrowse }: any) {
+const EditIcon = () => (<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M12 20h9' /><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' /></svg>)
+const TrashIcon = () => (<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M3 6h18' /><path d='M8 6V4h8v2' /><path d='M19 6l-1 14H6L5 6' /><path d='M10 11v6M14 11v6' /></svg>)
+export default function SourceTable({ sources, kind, busy, onRun, onEdit, onDelete, onBrowse }: any) {
   if (!sources.length) return <div className='text-slate-500 text-sm py-3'>暂无来源</div>
   const showKind = kind === 'all'
   return (<table className='w-full text-sm'>
@@ -8,11 +10,14 @@ export default function SourceTable({ sources, kind, busy, onTest, onRun, onEdit
       const actionable = k === 'database' || k === 'feishu_drive'
       const runLabel = k === 'feishu_drive' ? '同步' : '接入'
       return (<tr key={s.id} className='border-t border-slate-800'>
-        <td className='py-2'>{s.name}</td>{showKind && <td className='text-slate-400'>{s.kind}</td>}<td>{s.status}</td>
-        <td className='text-right space-x-2 whitespace-nowrap'>
-          {actionable && <><button className='text-amber-300 text-xs' onClick={() => onBrowse(s)}>浏览</button><button className='text-slate-300 text-xs disabled:opacity-40' disabled={busy === s.id} onClick={() => onTest(s)}>测试</button><button className='text-indigo-400 text-xs disabled:opacity-40' disabled={busy === s.id} onClick={() => onRun(s)}>{busy === s.id ? '进行中…' : runLabel}</button></>}
-          <button className='text-slate-300 text-xs' onClick={() => onEdit(s)}>编辑</button>
-          <button className='text-red-400 text-xs' onClick={() => onDelete(s)}>删除</button>
+        <td className='py-2'><button className='text-indigo-300 hover:underline' title={actionable ? '浏览' : '编辑'} onClick={() => actionable ? onBrowse(s) : onEdit(s)}>{s.name}</button></td>
+        {showKind && <td className='text-slate-400'>{s.kind}</td>}<td>{s.status}</td>
+        <td className='text-right whitespace-nowrap'>
+          <span className='inline-flex items-center gap-2'>
+            {actionable && <button className='text-indigo-400 text-xs disabled:opacity-40' disabled={busy === s.id} onClick={() => onRun(s)}>{busy === s.id ? '进行中…' : runLabel}</button>}
+            <button className='text-slate-400 hover:text-indigo-300' title='编辑' onClick={() => onEdit(s)}><EditIcon /></button>
+            <button className='text-slate-400 hover:text-red-400' title='删除' onClick={() => onDelete(s)}><TrashIcon /></button>
+          </span>
         </td></tr>)
     })}</tbody>
   </table>)
