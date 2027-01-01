@@ -836,7 +836,7 @@ ontology-base/
 ## 24. MinIO 对象存储（文档原始文件，已实现）
 
 - 引入 MinIO 兼容容器（`pgsty/silo` 镜像，复用已拉取镜像），compose 服务 `minio`（API 9002 / 控制台 9003，避让 ragflow 9000/9001），bucket `ontology-docs`，卷 `miniodata`。
-- **存储**：上传/飞书摄入将原始文件存 MinIO（key=`{doc_id}/{filename}`），`Document.raw_uri=bucket/key`（此前 raw_uri 为空，仅存分块）。
+- **存储**：上传/飞书摄入将原始文件存 MinIO，对象 key=`{领域}/{来源id}/{doc_id}/{filename}`（**桶只是底层存储分类**，逻辑按领域→来源组织；领域独立于来源，一领域可含多来源），`Document.raw_uri=bucket/key`。桶 `ontology-docs`。
 - **修改**：`POST /documents/{id}/replace` 替换文件 → 删旧对象 + 存新 + 重解析重抽取。
 - **删除**：`DELETE /documents/{id}` 同步删 MinIO 对象 + 清理派生本体。
 - **下载**：`GET /documents/{id}/raw` 从 MinIO 流式返回原件。

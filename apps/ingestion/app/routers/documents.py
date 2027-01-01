@@ -2,7 +2,7 @@ import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from ontology_metamodel import Document, Chunk, Source, cleanup_document
+from ontology_metamodel import Document, Chunk, Source, Domain, cleanup_document
 from light_ontology import parse_file, chunk_blocks
 from ..services import storage
 from ..db import get_db
@@ -107,7 +107,8 @@ async def replace_document(doc_id: str, file: UploadFile = File(...), db: Sessio
     d.title = file.filename
     d.hash = hashlib.sha256(content).hexdigest()
     try:
-        d.raw_uri = storage.put_object(f'{doc_id}/{file.filename}', content)
+        dom = db.get(Domain, src.domain_id) if src.domain_id else None
+        d.raw_uri = storage.put_object(storage.doc_key(dom.name if dom else None, src.id, doc_id, file.filename), content)
     except Exception:
         d.raw_uri = ''
     db.flush()

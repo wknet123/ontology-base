@@ -42,3 +42,7 @@ def presign(key: str, expires: int = 3600) -> str:
 
 def key_from_uri(uri: str) -> str:
     return uri.split('/', 1)[1] if uri and '/' in uri else uri
+
+
+def doc_key(domain: str, source_id: str, doc_id: str, filename: str) -> str:
+    return f'{domain or "unassigned"}/{source_id}/{doc_id}/{filename}'

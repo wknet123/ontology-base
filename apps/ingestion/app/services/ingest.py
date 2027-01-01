@@ -1,6 +1,6 @@
 """Shared ingest pipeline: bytes -> parse -> chunk -> document/chunk -> extract."""
 import hashlib
-from ontology_metamodel import Document, Chunk
+from ontology_metamodel import Document, Chunk, Domain
 from light_ontology import parse_file, chunk_blocks
 from .extract import extract_document
 from . import storage
@@ -15,7 +15,8 @@ def ingest_bytes(db, gw, source, filename: str, content: bytes, lo) -> tuple[str
                    hash=hashlib.sha256(content).hexdigest(), parsed={'blocks': len(blocks)})
     db.add(doc); db.flush()
     try:
-        doc.raw_uri = storage.put_object(f'{doc.id}/{filename}', content)
+        dom = db.get(Domain, source.domain_id) if source.domain_id else None
+        doc.raw_uri = storage.put_object(storage.doc_key(dom.name if dom else None, source.id, doc.id, filename), content)
     except Exception:
         pass
     for d in drafts:
