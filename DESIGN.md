@@ -535,7 +535,7 @@ POST /api/v1/search
 | 存储 | PostgreSQL 17 + pgvector | 唯一事实源；备选独立向量库（规模上来再评估） |
 | 全文检索 | PG tsvector + zhparser 起步 | 中文召回不足时引入 Meilisearch/ES |
 | 文档解析 | unstructured / docling + 自研分块 | 版面与标题路径保留 |
-| 前端 | React 18 + Vite + Tailwind + AntV G6 | 前后端分离；nginx 托管静态产物并反代 /api；图谱备选 React Flow |
+| 前端 | React 18 + Vite + **Ant Design 5**（暗色主题/中文）+ Tailwind + AntV G6 | 前后端分离；nginx 托管反代 /api；全站 antd 组件化（Layout/Menu/Tabs/Table/Modal/Form/Upload/Tree/Progress/message），图谱 G6 |
 | MCP | FastMCP（Python） | 与后端同栈；备选官方 TS SDK |
 | 模型 | OpenAI 兼容网关，四角色分离 | reasoning/non-reasoning/embed/rerank 可独立换型 |
 | 凭据 | 应用层信封加密起步，可选 Vault | 与 auto-ontology 可选 Vault 对齐 |

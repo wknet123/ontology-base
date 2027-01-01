@@ -1,18 +1,15 @@
 import { useEffect, useState } from 'react'
+import { Input, Select, Radio, Card, Tag, Collapse, Typography, Empty, Space, Switch } from 'antd'
 import { api } from '../api'
-function Hit({ h }: { h: any }) {
-  return (
-    <div className='rounded-lg border border-slate-800 bg-slate-900 p-3'>
-      <div className='flex justify-between items-start gap-2'>
-        <div className='font-medium text-sm'><span className='text-indigo-400 mr-1'>[{h.extra?.index}]</span>{h.title || h.name}<span className='ml-2 text-xs text-slate-500'>{h.type}</span></div>
-        <span className='text-xs text-slate-400 shrink-0'>{h.domain_name ? h.domain_name + ' · ' : ''}{h.score.toFixed(3)}</span>
-      </div>
-      <div className='text-sm text-slate-300 mt-1 leading-relaxed kb-content' dangerouslySetInnerHTML={{ __html: h.highlighted || h.content || h.description }} />
-      <div className='text-xs text-slate-500 mt-1'>{h.citation}{h.location ? ' · ' + h.location : ''}{h.source_name ? ' · 来源:' + h.source_name : ''}</div>
-      {h.attributes?.length ? <div className='mt-2 flex flex-wrap gap-1'>{h.attributes.slice(0, 8).map((a: any, i: number) => (<span key={i} className='text-xs bg-slate-800 rounded px-2 py-0.5 text-slate-300'>{a.name}: {String(a.value).slice(0, 30)}</span>))}</div> : null}
-      {h.evidence?.length ? <details className='mt-2'><summary className='text-xs text-slate-400 cursor-pointer'>证据原文 {h.evidence.length}</summary><div className='mt-1 space-y-1'>{h.evidence.map((e: any, i: number) => (<div key={i} className='text-xs text-slate-400 border-l-2 border-slate-700 pl-2'>{e.attr}: {e.text}</div>))}</div></details> : null}
-    </div>
-  )
+const { Title } = Typography
+function Hit({ h }: any) {
+  return (<Card size='small' style={{ marginBottom: 8 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span><Tag color='blue'>[{h.extra?.index}]</Tag><b>{h.title || h.name}</b> <Tag>{h.type}</Tag></span><span style={{ fontSize: 12, color: '#94a3b8' }}>{h.domain_name} · {h.score.toFixed(3)}</span></div>
+    <div className='kb-content' style={{ fontSize: 13, marginTop: 4 }} dangerouslySetInnerHTML={{ __html: h.highlighted || h.content || h.description }} />
+    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{h.citation}{h.location ? ' · ' + h.location : ''}{h.source_name ? ' · 来源:' + h.source_name : ''}</div>
+    {h.attributes?.length ? <div style={{ marginTop: 8 }}><Space wrap size={4}>{h.attributes.slice(0, 8).map((a: any, i: number) => <Tag key={i}>{a.name}: {String(a.value).slice(0, 30)}</Tag>)}</Space></div> : null}
+    {h.evidence?.length ? <Collapse ghost size='small' items={[{ key: '1', label: `证据原文 ${h.evidence.length}`, children: <div>{h.evidence.map((e: any, i: number) => <div key={i} style={{ fontSize: 12, color: '#94a3b8', borderLeft: '2px solid #334155', paddingLeft: 8, marginBottom: 4 }}>{e.attr}: {e.text}</div>)}</div> }]} /> : null}
+  </Card>)
 }
 export default function Search() {
   const [domains, setDomains] = useState<any[]>([])
@@ -22,31 +19,21 @@ export default function Search() {
   const [domainId, setDomainId] = useState('')
   const [sourceId, setSourceId] = useState('')
   const [res, setRes] = useState<any>(null)
-  const [err, setErr] = useState('')
   const [grouped, setGrouped] = useState(true)
   useEffect(() => { api.domains().then(setDomains); api.sources().then(setSources) }, [])
-  const run = async () => { setErr(''); try { setRes(await api.search({ query, mode, domains: mode === 'domain' && domainId ? [domainId] : [], sources: mode === 'source' && sourceId ? [sourceId] : [], top_k: 10 })) } catch (e) { setErr(String(e)) } }
-  return (<div className='space-y-4'>
-    <h1 className='text-xl font-semibold'>本体检索</h1>
-    <div className='flex flex-wrap gap-2 items-center'>
-      <input className='bg-slate-800 rounded px-3 py-2 text-sm flex-1 min-w-48' placeholder='输入业务术语，如：合同 / 收入 / 客户' value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && run()} />
-      <select className='bg-slate-800 rounded px-2 py-2 text-sm' value={mode} onChange={e => setMode(e.target.value)}>
-        <option value='domain'>分领域</option><option value='source'>分来源</option><option value='cross_domain'>跨领域</option>
-      </select>
-      {mode === 'domain' && <select className='bg-slate-800 rounded px-2 py-2 text-sm' value={domainId} onChange={e => setDomainId(e.target.value)}><option value=''>选择领域</option>{domains.map(d => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select>}
-      {mode === 'source' && <select className='bg-slate-800 rounded px-2 py-2 text-sm' value={sourceId} onChange={e => setSourceId(e.target.value)}><option value=''>选择来源</option>{sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
-      <button className='bg-indigo-600 rounded px-4 py-2 text-sm' onClick={run} disabled={!query}>检索</button>
-    </div>
-    {err && <div className='text-red-400 text-sm'>{err}</div>}
-    {res && <div className='space-y-3'>
-      <div className='flex items-center gap-3 text-xs text-slate-500'>
-        <span>模式：{res.mode} · 命中 {res.hits.length}{res.expanded_terms?.length ? ` · 跨域展开：${res.expanded_terms.join('、')}` : ''}</span>
-        <label className='flex items-center gap-1'><input type='checkbox' checked={grouped} onChange={e => setGrouped(e.target.checked)} />按来源分组</label>
-      </div>
-      {grouped
-        ? res.groups.map((g: any) => (<div key={g.source} className='space-y-2'><div className='text-sm font-medium text-slate-300'>📄 {g.source}{g.source_kind ? ` (${g.source_kind})` : ''} · {g.hits.length} 条</div>{g.hits.map((h: any) => <Hit key={h.id} h={h} />)}</div>))
-        : res.hits.map((h: any) => <Hit key={h.id} h={h} />)}
-      {res.hits.length === 0 && <div className='text-slate-500 text-sm'>无命中。</div>}
+  const run = async (q?: string) => { const qq = q ?? query; if (!qq) return; try { setRes(await api.search({ query: qq, mode, domains: mode === 'domain' && domainId ? [domainId] : [], sources: mode === 'source' && sourceId ? [sourceId] : [], top_k: 10 })) } catch (e) { } }
+  return (<div>
+    <Title level={4}>本体检索</Title>
+    <Space wrap style={{ marginBottom: 16 }}>
+      <Input.Search placeholder='输入业务术语，如：合同 / 收入 / 客户' style={{ width: 320 }} enterButton='检索' value={query} onChange={e => setQuery(e.target.value)} onSearch={run} />
+      <Radio.Group value={mode} onChange={e => setMode(e.target.value)} optionType='button' options={[{ value: 'domain', label: '分领域' }, { value: 'source', label: '分来源' }, { value: 'cross_domain', label: '跨领域' }]} />
+      {mode === 'domain' && <Select placeholder='选择领域' style={{ width: 160 }} value={domainId || undefined} onChange={v => setDomainId(v || '')} options={domains.map(d => ({ value: d.id, label: d.display_name }))} />}
+      {mode === 'source' && <Select placeholder='选择来源' style={{ width: 160 }} value={sourceId || undefined} onChange={v => setSourceId(v || '')} options={sources.map(s => ({ value: s.id, label: s.name }))} />}
+    </Space>
+    {res && <div>
+      <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>模式：{res.mode} · 命中 {res.hits.length}{res.expanded_terms?.length ? ` · 跨域展开：${res.expanded_terms.join('、')}` : ''} <Switch size='small' checked={grouped} onChange={setGrouped} style={{ marginLeft: 8 }} /> 按来源分组</div>
+      {grouped ? res.groups.map((g: any) => <div key={g.source} style={{ marginBottom: 16 }}><div style={{ fontWeight: 600, marginBottom: 8 }}>📄 {g.source}{g.source_kind ? ` (${g.source_kind})` : ''} · {g.hits.length} 条</div>{g.hits.map((h: any) => <Hit key={h.id} h={h} />)}</div>) : res.hits.map((h: any) => <Hit key={h.id} h={h} />)}
+      {!res.hits.length && <Empty description='无命中' />}
     </div>}
   </div>)
 }

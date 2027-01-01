@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Row, Col, Card, List, Select, Tag, Button, Typography, App, Empty } from 'antd'
 import { api } from '../api'
+const { Title } = Typography
 export default function Ontology() {
+  const { message, modal } = App.useApp()
   const [domains, setDomains] = useState<any[]>([])
   const [domainId, setDomainId] = useState('')
   const [concepts, setConcepts] = useState<any[]>([])
@@ -8,36 +11,24 @@ export default function Ontology() {
   useEffect(() => { api.domains().then(setDomains) }, [])
   useEffect(() => { api.concepts(domainId || undefined).then(setConcepts) }, [domainId])
   const open = (id: string) => api.concept(id).then(setDetail)
-  const delConcept = async () => {
-    if (!detail) return
-    const cid = detail.concept.id
-    const refs = await api.conceptReferences(cid)
-    if (refs.total > 0) {
-      if (!window.confirm(`概念「${detail.concept.display_name}」被引用：${refs.instances} 实例、${refs.alignments} 对齐、${refs.relationships} 关系、${refs.mappings} 映射、${refs.metrics} 指标。\n强制删除将级联移除。是否强制删除？`)) return
-      await api.deleteConcept(cid, true)
-    } else {
-      if (!window.confirm(`删除概念「${detail.concept.display_name}」？`)) return
-      await api.deleteConcept(cid, false)
-    }
-    setDetail(null); api.concepts(domainId || undefined).then(setConcepts)
-  }
-  return (<div className='space-y-4'>
-    <h1 className='text-xl font-semibold'>本体管理</h1>
-    <select className='bg-slate-800 rounded px-2 py-1 text-sm' value={domainId} onChange={e => setDomainId(e.target.value)}><option value=''>全部领域</option>{domains.map(d => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select>
-    <div className='grid md:grid-cols-2 gap-4'>
-      <div className='rounded-lg border border-slate-800 bg-slate-900 p-4'>
-        <div className='text-sm font-medium mb-2'>概念（{concepts.length}）</div>
-        <div className='space-y-1'>{concepts.map(c => (<button key={c.id} onClick={() => open(c.id)} className='w-full text-left px-3 py-2 rounded hover:bg-slate-800 text-sm'><span className='font-medium'>{c.display_name || c.name}</span> <span className='text-slate-500'>{c.name}</span><span className='ml-2 text-xs text-amber-400'>{c.cert_state}</span></button>))}</div>
-      </div>
-      <div className='rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm'>
-        {!detail ? <div className='text-slate-500'>点击左侧概念查看详情</div> : (<div className='space-y-3'>
-          <div><div className='text-lg font-semibold'>{detail.concept.display_name}<button className='text-red-400 text-xs ml-3' onClick={delConcept}>删除</button></div><div className='text-slate-400'>{detail.concept.description}</div><div className='text-xs text-slate-500 mt-1'>领域：{detail.domain_name} · 同义词：{(detail.concept.synonyms || []).join('、')}</div></div>
-          <div><div className='font-medium mb-1'>属性</div>{detail.attributes.map((a: any) => (<div key={a.id} className='text-slate-300'>· {a.name} <span className='text-slate-500'>({a.dtype})</span> — {a.description}</div>))}</div>
-          <div><div className='font-medium mb-1'>关系</div>{detail.relationships.map((r: any) => (<div key={r.id} className='text-slate-300'>· {r.kind} → {r.to} {r.validated ? '✓已验证' : ''} <span className='text-slate-500'>{r.description}</span></div>))}</div>
-          <div><div className='font-medium mb-1'>指标</div>{detail.metrics.map((m: any) => (<div key={m.id} className='text-slate-300'>· {m.name} — {m.description}<pre className='text-xs bg-slate-800 rounded p-2 mt-1 overflow-auto'>{m.sql_text}</pre></div>))}</div>
-        </div>)}
-      </div>
-    </div>
-    <div className='text-xs text-slate-500'>关系图谱可视化（AntV G6）将在 M3 提供。</div>
+  const delConcept = () => { if (!detail) return; const cid = detail.concept.id; api.conceptReferences(cid).then(refs => { const ref = refs.total > 0; modal.confirm({ title: `删除概念「${detail.concept.display_name}」`, content: ref ? `被引用：${refs.instances} 实例、${refs.alignments} 对齐、${refs.relationships} 关系、${refs.mappings} 映射、${refs.metrics} 指标。强制删除将级联移除。` : '确认删除？', okText: ref ? '强制删除' : '删除', okButtonProps: { danger: true }, cancelText: '取消', onOk: async () => { await api.deleteConcept(cid, ref); message.success('已删除'); setDetail(null); api.concepts(domainId || undefined).then(setConcepts) } }) }) }
+  return (<div>
+    <Title level={4}>本体管理</Title>
+    <Select allowClear placeholder='全部领域' style={{ width: 220, marginBottom: 16 }} value={domainId || undefined} onChange={v => setDomainId(v || '')} options={domains.map(d => ({ value: d.id, label: d.display_name }))} />
+    <Row gutter={16}>
+      <Col xs={24} md={10}><Card size='small' title={`概念（${concepts.length}）`}>
+        <List size='small' dataSource={concepts} renderItem={(c: any) => <List.Item style={{ cursor: 'pointer' }} onClick={() => open(c.id)}><List.Item.Meta title={<span>{c.display_name || c.name} <span style={{ color: '#64748b' }}>{c.name}</span></span>} /><Tag color={c.cert_state === 'certified' ? 'green' : 'orange'}>{c.cert_state}</Tag></List.Item>} />
+      </Card></Col>
+      <Col xs={24} md={14}><Card size='small'>
+        {!detail ? <Empty description='点击左侧概念查看详情' /> : <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><Title level={5} style={{ margin: 0 }}>{detail.concept.display_name}</Title><Button danger size='small' onClick={delConcept}>删除</Button></div>
+          <p style={{ color: '#94a3b8' }}>{detail.concept.description}</p>
+          <div style={{ fontSize: 12, color: '#64748b' }}>领域：{detail.domain_name} · 同义词：{(detail.concept.synonyms || []).join('、')}</div>
+          <Card size='small' type='inner' title='属性' style={{ marginTop: 12 }}>{detail.attributes.map((a: any) => <div key={a.id}>· {a.name} <Tag>{a.dtype}</Tag> {a.description}</div>)}</Card>
+          <Card size='small' type='inner' title='关系' style={{ marginTop: 12 }}>{detail.relationships.map((r: any) => <div key={r.id}>· {r.kind} → {r.to} {r.validated && <Tag color='green'>已验证</Tag>} {r.description}</div>)}</Card>
+          <Card size='small' type='inner' title='指标' style={{ marginTop: 12 }}>{detail.metrics.map((m: any) => <div key={m.id}>· {m.name} — {m.description}<pre style={{ fontSize: 12, background: '#0b1220', padding: 8, borderRadius: 6 }}>{m.sql_text}</pre></div>)}</Card>
+        </div>}
+      </Card></Col>
+    </Row>
   </div>)
 }

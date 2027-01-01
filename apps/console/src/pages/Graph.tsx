@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import G6 from '@antv/g6'
+import { Select, Checkbox, Card, Button, Typography, Row, Col, Tag, App, Empty, Space } from 'antd'
 import { api } from '../api'
+const { Title } = Typography
 const COLORS: Record<string, string> = { finance: '#6366f1', crm: '#10b981', xinlv: '#f59e0b', erp: '#3b82f6', wwi: '#ec4899' }
 export default function Graph() {
+  const { message } = App.useApp()
   const ref = useRef<HTMLDivElement>(null)
   const graphRef = useRef<any>(null)
   const [domains, setDomains] = useState<any[]>([])
@@ -27,28 +30,27 @@ export default function Graph() {
     return () => { destroyed = true }
   }, [domainId, align])
   useEffect(() => () => { if (graphRef.current) graphRef.current.destroy() }, [])
-  const certify = async () => { if (detail) { await api.certify({ subject_type: 'concept', subject_id: detail.concept.id, state: 'certified', actor: 'console' }); api.concept(detail.concept.id).then(setDetail) } }
-  const revoke = async () => { if (detail) { await api.revoke({ subject_type: 'concept', subject_id: detail.concept.id, actor: 'console', note: 'graph revoke' }); api.concept(detail.concept.id).then(setDetail) } }
-  return (<div className='space-y-4'>
-    <h1 className='text-xl font-semibold'>本体图谱</h1>
-    <div className='flex flex-wrap gap-3 items-center text-sm'>
-      <select className='bg-slate-800 rounded px-2 py-1' value={domainId} onChange={e => setDomainId(e.target.value)}><option value=''>全部领域</option>{domains.map(d => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select>
-      <label className='flex items-center gap-1'><input type='checkbox' checked={align} onChange={e => setAlign(e.target.checked)} />显示跨域对齐</label>
-      <span className='text-slate-500'>节点 {stats.nodes} · 边 {stats.edges}</span>
-      <span className='text-slate-500'>实线=关系 虚线=对齐 绿框=已认证</span>
-    </div>
-    <div className='flex gap-4'>
-      <div ref={ref} className='flex-1 rounded-lg border border-slate-800 bg-slate-900' style={{ height: 560 }} />
-      <div className='w-72 rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm'>
-        {!detail ? <div className='text-slate-500'>点击节点查看概念详情</div> : (<div className='space-y-2'>
-          <div className='text-lg font-semibold'>{detail.concept.display_name}</div>
-          <div className='text-slate-400'>{detail.concept.description}</div>
-          <div className='text-xs text-slate-500'>领域 {detail.domain_name} · {detail.concept.cert_state}</div>
-          <div><div className='font-medium'>属性 {detail.attributes.length}</div>{detail.attributes.slice(0, 6).map((a: any) => <div key={a.id} className='text-slate-300'>· {a.name}</div>)}</div>
-          <div><div className='font-medium'>关系 {detail.relationships.length}</div>{detail.relationships.slice(0, 6).map((r: any) => <div key={r.id} className='text-slate-300'>· {r.kind}</div>)}</div>
-          {detail.concept.cert_state !== 'certified' ? <button className='bg-indigo-600 rounded px-3 py-1 text-sm' onClick={certify}>认证此概念</button> : <button className='bg-slate-700 rounded px-3 py-1 text-sm' onClick={revoke}>撤销认证</button>}
-        </div>)}
-      </div>
-    </div>
+  const certify = async () => { if (detail) { await api.certify({ subject_type: 'concept', subject_id: detail.concept.id, state: 'certified', actor: 'console' }); message.success('已认证'); api.concept(detail.concept.id).then(setDetail) } }
+  const revoke = async () => { if (detail) { await api.revoke({ subject_type: 'concept', subject_id: detail.concept.id, actor: 'console', note: 'graph revoke' }); message.success('已撤销'); api.concept(detail.concept.id).then(setDetail) } }
+  return (<div>
+    <Title level={4}>本体图谱</Title>
+    <Space wrap style={{ marginBottom: 16 }}>
+      <Select allowClear placeholder='全部领域' style={{ width: 200 }} value={domainId || undefined} onChange={v => setDomainId(v || '')} options={domains.map(d => ({ value: d.id, label: d.display_name }))} />
+      <Checkbox checked={align} onChange={e => setAlign(e.target.checked)}>显示跨域对齐</Checkbox>
+      <span style={{ color: '#64748b', fontSize: 12 }}>节点 {stats.nodes} · 边 {stats.edges} · 实线=关系 虚线=对齐 绿框=已认证</span>
+    </Space>
+    <Row gutter={16}>
+      <Col xs={24} md={17}><Card bodyStyle={{ padding: 8 }}><div ref={ref} style={{ height: 560, width: '100%' }} /></Card></Col>
+      <Col xs={24} md={7}><Card size='small'>
+        {!detail ? <Empty description='点击节点查看概念详情' /> : <div>
+          <Title level={5}>{detail.concept.display_name}</Title>
+          <p style={{ color: '#94a3b8' }}>{detail.concept.description}</p>
+          <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>领域 {detail.domain_name} · <Tag color={detail.concept.cert_state === 'certified' ? 'green' : 'orange'}>{detail.concept.cert_state}</Tag></div>
+          <div style={{ fontWeight: 600 }}>属性 {detail.attributes.length}</div>{detail.attributes.slice(0, 6).map((a: any) => <div key={a.id} style={{ color: '#cbd5e1' }}>· {a.name}</div>)}
+          <div style={{ fontWeight: 600, marginTop: 8 }}>关系 {detail.relationships.length}</div>{detail.relationships.slice(0, 6).map((r: any) => <div key={r.id} style={{ color: '#cbd5e1' }}>· {r.kind}</div>)}
+          <div style={{ marginTop: 12 }}>{detail.concept.cert_state !== 'certified' ? <Button type='primary' size='small' onClick={certify}>认证此概念</Button> : <Button size='small' onClick={revoke}>撤销认证</Button>}</div>
+        </div>}
+      </Card></Col>
+    </Row>
   </div>)
 }
