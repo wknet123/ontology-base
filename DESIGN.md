@@ -461,7 +461,7 @@ POST /api/v1/search
 | 页面 | 内容 |
 | --- | --- |
 | 总览 Dashboard | **本体与数据类型汇总**：领域数/概念数/属性数/关系数/指标数/实例数；按来源类型（文档/API/数据库/飞书）的数据量与接入状态；认证覆盖率、待审队列、最近编译/同步作业、质量与用量趋势 |
-| 数据接入 | 连接器管理、来源 CRUD（`POST/PATCH/DELETE /api/v1/sources`，PATCH 合并 config）、**来源动作** `POST /sources/{id}/test`（连接测试）/`run`（数据库摄入+编译、飞书同步）、控制台上传文件抽取、导入作业监控；nginx 同源反代 ingestion（upload/feishu/database/test/run） |
+| 数据接入 | **按类型选项卡定制交互**：数据库（结构化连接字段 host/port/db/user/password/schema + 类型选择 + 测试/编译）、飞书（文件夹/文档 token 模式切换 + 同步）、上传（拖拽文件 + 轻本体 + 抽取）、API（占位）；来源 CRUD（`POST/PATCH/DELETE`，PATCH 合并 config）+ 来源动作 `test`/`run`；分类来源列表 + 编辑弹窗；nginx 同源反代 ingestion |
 | 本体管理 | 概念列表与编辑（描述/同义词/属性/指标）、轻本体 YAML 编辑器（校验+版本）、**本体关系图谱**、对齐管理、认证工作台 |
 | 检索工作台 | 分领域/分来源/跨领域三种模式切换；结果分层展示（本体/实例/数据）；每条结果可钻取血缘与证据；问答模式展示 SQL/引文/步骤 |
 | 治理 | 版本发布与 diff、变更影响分析、认证审计、PII 标记管理 |
